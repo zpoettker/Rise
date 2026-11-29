@@ -5,6 +5,7 @@ import { Button } from './ui/Button'
 import { Dialog, DialogTitle } from './ui/Dialog'
 import { SegmentedControl } from './ui/SegmentedControl'
 import { ImportSection } from './ImportSection'
+import { PhoneSyncSection } from './PhoneSyncSection'
 import { WeightGoalFields } from './WeightDialogs'
 
 const DAYS = Array.from({ length: MAX_WEEKLY_GOAL }, (_, i) => ({
@@ -14,8 +15,9 @@ const DAYS = Array.from({ length: MAX_WEEKLY_GOAL }, (_, i) => ({
 
 // The gear on the Workout tab: the weekly goal, the weight chart's unit and
 // goal weight (also reachable from the chart's "Set goal"), and importing
-// Strong workouts or scale weigh-ins (that part acts right away).
-export function WorkoutSettingsDialog({ state, onSave, onImport, onClose }) {
+// Strong workouts or scale weigh-ins, and connecting the iPhone for Health sync
+// (those parts act right away).
+export function WorkoutSettingsDialog({ state, signedIn = false, onSave, onImport, onClose }) {
   const { settings } = state
   const [weeklyGoal, setWeeklyGoal] = useState(settings.workoutWeeklyGoal)
   const weight = useWeightGoal(settings)
@@ -60,6 +62,8 @@ export function WorkoutSettingsDialog({ state, onSave, onImport, onClose }) {
         </div>
 
         <ImportSection state={state} onImport={onImport} />
+        {/* the phone sends to your account, so it needs one (not the demo) */}
+        {signedIn && <PhoneSyncSection />}
 
         <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
           <Button variant="ghost" onClick={onClose}>

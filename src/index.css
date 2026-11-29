@@ -461,6 +461,10 @@
 @layer base {
   body {
     @apply bg-cream font-sans text-ink antialiased;
+    /* the pinned tab row's full-width background is 100vw, which includes the
+       scrollbar; clip (not hide) so the page never scrolls sideways and
+       sticky positioning still works */
+    overflow-x: clip;
     background-image: radial-gradient(ellipse 120% 60% at 50% 0%, var(--glow-strong) 0%, var(--glow-soft) 35%, transparent 75%);
     background-attachment: fixed;
   }

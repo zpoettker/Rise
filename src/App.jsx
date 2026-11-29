@@ -37,6 +37,7 @@ import { useCelebration } from './hooks/useCelebration'
 import { useGoalCelebration } from './hooks/useGoalCelebration'
 import { useNow } from './hooks/useNow'
 import { DEMO, useLoginData } from './hooks/useLoginData'
+import { useStuck } from './hooks/useStuck'
 import { useSync } from './hooks/useSync'
 import { SyncScreen } from './components/SyncScreen'
 import { useTrackerTab } from './hooks/useTrackerTab'
@@ -86,6 +87,7 @@ function App({ session }) {
   const enabled = state.settings.enabledTrackers
   const [tab, setTab] = useTrackerTab(enabled)
   const [range, setRange] = useState('30d')
+  const { ref: stickyRef, stuck: pinned } = useStuck()
   const [editingDate, setEditingDate] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   // the app-wide settings (All tab's popup), also opened from the profile menu
@@ -217,7 +219,14 @@ function App({ session }) {
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* the tabs and range stay pinned to the top while scrolling, with a
+          full-width frosted background (the ::before) only once they're pinned */}
+      <div
+        ref={stickyRef}
+        className={`sticky top-0 z-10 -mx-6 flex flex-wrap items-center justify-between gap-3 px-6 py-3 before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:transition-opacity before:duration-200 before:content-[''] before:bg-cream/80 before:shadow-[0_8px_24px_-16px_rgb(74_52_38/0.35)] before:backdrop-blur-md ${
+          pinned ? 'before:opacity-100' : 'before:opacity-0'
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-3">
           <SegmentedControl
             label="Tracker"
@@ -438,6 +447,7 @@ function App({ session }) {
       {settingsOpen && tab === 'workout' && (
         <WorkoutSettingsDialog
           state={state}
+          signedIn={Boolean(session)}
           onImport={(update) => setState(update)}
           onClose={() => setSettingsOpen(false)}
           onSave={(settings) => {
