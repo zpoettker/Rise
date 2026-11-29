@@ -1,32 +1,40 @@
 import { format, parseISO } from 'date-fns'
 import { useHoverTooltip } from '../../hooks/useHoverTooltip'
 import { formatDuration } from '../../lib/stats'
+import { groupWeeksByMonth } from '../../lib/workouts'
 import { Card, CardLabel } from '../ui/Card'
 import { ChartTooltip } from './ChartTooltip'
 import { HIT_FILLS } from './days'
 
 const MAX_LABELS = 8
+// past this many weeks a bar per week gets too thin: show months instead
+const MAX_WEEK_BARS = 26
 const COUNT_FILLS = { hit: HIT_FILLS[4], light: HIT_FILLS[1] }
 
 // Workout days per Mon–Sun week for the selected range, with a line at the
 // weekly goal. Weeks that reach the goal are solid; the rest are light.
+// Long ranges (All) show a bar per month instead: the average workout days
+// per week that month, solid when the average reaches the goal.
 // `weekly` comes from the workout summary: { weeks, goal, counts }.
 export function WeeklyBarsCard({ weekly, rangeLabel }) {
-  const { weeks, goal, counts } = weekly
+  const { goal, counts } = weekly
   const { ref, tip, show, hide } = useHoverTooltip()
+  const monthly = weekly.weeks.length > MAX_WEEK_BARS
+  const weeks = monthly ? groupWeeksByMonth(weekly.weeks, goal) : weekly.weeks
 
-  const top = Math.max(goal, 1, ...weeks.map((w) => w.days))
+  const top = Math.max(goal, 1, Math.ceil(Math.max(0, ...weeks.map((w) => w.days))))
   const at = (value) => `${(value / top) * 100}%`
-  const ticks = [...new Set([0, goal, top])]
+  // a number beside every line (goal in bold)
+  const ticks = Array.from({ length: top + 1 }, (_, n) => n)
   // with many weeks, label every few so the dates don't collide (newest always shown)
   const step = Math.ceil(weeks.length / MAX_LABELS)
   const showLabel = (i) => (weeks.length - 1 - i) % step === 0
-  const gap = weeks.length > 20 ? 'gap-0.5' : 'gap-1.5'
+  const gap = weeks.length > 40 ? 'gap-px' : weeks.length > 20 ? 'gap-0.5' : 'gap-1.5'
 
   return (
     <Card className="flex flex-col">
       <div className="flex items-baseline justify-between gap-4">
-        <CardLabel>Workouts per week</CardLabel>
+        <CardLabel>{monthly ? 'Avg workouts per week, by month' : 'Workouts per week'}</CardLabel>
         <p className="text-sm text-ink-soft">{rangeLabel}</p>
       </div>
 
@@ -57,7 +65,9 @@ export function WeeklyBarsCard({ weekly, rangeLabel }) {
                   <div
                     key={week.start}
                     className="group flex h-full flex-1 items-end justify-center"
-                    onMouseEnter={(e) => show(e, describeWeek(week, goal))}
+                    onMouseEnter={(e) =>
+                      show(e, monthly ? describeMonth(week) : describeWeek(week, goal))
+                    }
                     onMouseLeave={hide}
                   >
                     {week.days > 0 ? (
@@ -94,10 +104,15 @@ export function WeeklyBarsCard({ weekly, rangeLabel }) {
             </div>
           </div>
 
+          {/* labels sit centred under their bar without widening it */}
           <div className={`mt-2 flex ${gap} pr-7 text-xs text-ink-soft tabular-nums`}>
             {weeks.map((week, i) => (
-              <span key={week.start} className="flex-1 text-center whitespace-nowrap">
-                {showLabel(i) ? format(parseISO(week.start), 'M/d') : ''}
+              <span key={week.start} className="relative h-4 min-w-0 flex-1">
+                {showLabel(i) && (
+                  <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">
+                    {format(parseISO(week.start), monthly ? "MMM ''yy" : 'M/d')}
+                  </span>
+                )}
               </span>
             ))}
           </div>
@@ -116,9 +131,19 @@ export function WeeklyBarsCard({ weekly, rangeLabel }) {
   )
 }
 
+function describeMonth(month) {
+  const date = format(parseISO(month.start), 'MMMM yyyy')
+  const avg = `avg ${month.days} workout ${month.days === 1 ? 'day' : 'days'} a week`
+  const weeks = month.pending
+    ? `${month.onGoal} of ${month.weeks} weeks on goal so far`
+    : `${month.onGoal} of ${month.weeks} weeks on goal`
+  return { date, detail: `${avg} · ${weeks}` }
+}
+
 function describeWeek(week, goal) {
   const date = `Week of ${format(parseISO(week.start), 'MMM d')}`
-  if (!week.days) return { date, detail: week.status === 'pending' ? 'No workouts yet' : 'No workouts' }
+  if (!week.days)
+    return { date, detail: week.status === 'pending' ? 'No workouts yet' : 'No workouts' }
   const days = `${week.days} workout ${week.days === 1 ? 'day' : 'days'}`
   const met = week.days >= goal ? ' · goal met' : ''
   return { date, detail: `${days} · ${formatDuration(week.minutes)}${met}` }

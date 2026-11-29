@@ -4,6 +4,7 @@ import { MAX_WEEKLY_GOAL } from '../lib/logins'
 import { Button } from './ui/Button'
 import { Dialog, DialogTitle } from './ui/Dialog'
 import { SegmentedControl } from './ui/SegmentedControl'
+import { ImportSection } from './ImportSection'
 import { WeightGoalFields } from './WeightDialogs'
 
 const DAYS = Array.from({ length: MAX_WEEKLY_GOAL }, (_, i) => ({
@@ -11,9 +12,11 @@ const DAYS = Array.from({ length: MAX_WEEKLY_GOAL }, (_, i) => ({
   label: String(i + 1),
 }))
 
-// The gear on the Workout tab: the weekly goal, plus the weight chart's unit
-// and goal weight (also reachable from the chart's "Set goal").
-export function WorkoutSettingsDialog({ settings, onSave, onClose }) {
+// The gear on the Workout tab: the weekly goal, the weight chart's unit and
+// goal weight (also reachable from the chart's "Set goal"), and importing
+// Strong workouts or scale weigh-ins (that part acts right away).
+export function WorkoutSettingsDialog({ state, onSave, onImport, onClose }) {
+  const { settings } = state
   const [weeklyGoal, setWeeklyGoal] = useState(settings.workoutWeeklyGoal)
   const weight = useWeightGoal(settings)
 
@@ -23,36 +26,42 @@ export function WorkoutSettingsDialog({ settings, onSave, onClose }) {
   }
 
   return (
-    <Dialog onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-5 p-6">
-        <DialogTitle label="Settings">Your workout goal</DialogTitle>
+    <Dialog onClose={onClose} medium>
+      {/* Import sits inside the form so Cancel / Save come last; its own
+          buttons act right away and never submit */}
+      <form onSubmit={handleSubmit}>
+        <div className="space-y-5 p-6">
+          <DialogTitle label="Settings">Your workout goal</DialogTitle>
 
-        <div>
-          <span className="text-sm font-semibold text-ink-soft">Workout days per week</span>
-          <div className="mt-1.5">
-            <SegmentedControl
-              label="Workout days per week"
-              options={DAYS}
-              value={weeklyGoal}
-              onChange={setWeeklyGoal}
-            />
+          <div>
+            <span className="text-sm font-semibold text-ink-soft">Workout days per week</span>
+            <div className="mt-1.5">
+              <SegmentedControl
+                label="Workout days per week"
+                options={DAYS}
+                value={weeklyGoal}
+                onChange={setWeeklyGoal}
+              />
+            </div>
+            <span className="mt-1.5 block text-xs text-ink-soft">
+              A Mon–Sun week is on goal once you work out on {weeklyGoal}{' '}
+              {weeklyGoal === 1 ? 'day' : 'different days'}. Changes apply to past weeks too.
+            </span>
           </div>
-          <span className="mt-1.5 block text-xs text-ink-soft">
-            A Mon–Sun week is on goal once you work out on {weeklyGoal}{' '}
-            {weeklyGoal === 1 ? 'day' : 'different days'}. Changes apply to past weeks too.
-          </span>
+
+          <div className="space-y-5 border-t border-line pt-5">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-ink-soft">Weight</p>
+            <WeightGoalFields goal={weight} />
+          </div>
+
+          <p className="text-xs text-ink-soft">
+            Your name, day start, tabs and backups are in the All tab's settings.
+          </p>
         </div>
 
-        <div className="space-y-5 border-t border-line pt-5">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-ink-soft">Weight</p>
-          <WeightGoalFields goal={weight} />
-        </div>
+        <ImportSection state={state} onImport={onImport} />
 
-        <p className="text-xs text-ink-soft">
-          Your name, day start, tabs and backups are in the All tab's settings.
-        </p>
-
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>

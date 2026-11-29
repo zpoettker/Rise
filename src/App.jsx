@@ -437,7 +437,8 @@ function App({ session }) {
       )}
       {settingsOpen && tab === 'workout' && (
         <WorkoutSettingsDialog
-          settings={state.settings}
+          state={state}
+          onImport={(update) => setState(update)}
           onClose={() => setSettingsOpen(false)}
           onSave={(settings) => {
             setState((s) => updateSettings(s, settings))

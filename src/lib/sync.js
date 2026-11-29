@@ -7,7 +7,7 @@ import { createInitialState, parseBackup } from './logins'
 // Rows per table (user_id is added when sending):
 //   profile        { settings, timer }
 //   wake_logs      { date, time, edited }           key: date
-//   workouts       { id, started_at, ended_at }     key: id
+//   workouts       { id, started_at, ended_at, source, external_id, details }  key: id
 //   work_sessions  { id, started_at, ended_at }     key: id
 //   weights        { id, at, kg }                   key: id
 //   custom_days    { date, kind: 'done' | 'slip' }  key: date + kind
@@ -36,7 +36,14 @@ export function toRows(state) {
     })),
     workouts: state.workouts
       .filter((w) => w.end)
-      .map((w) => ({ id: w.id, started_at: w.start, ended_at: w.end })),
+      .map((w) => ({
+        id: w.id,
+        started_at: w.start,
+        ended_at: w.end,
+        source: w.source ?? 'manual',
+        external_id: w.source ? w.id : null,
+        details: w.details ?? null,
+      })),
     work_sessions: state.workSessions
       .filter((s) => s.end)
       .map((s) => ({ id: s.id, started_at: s.start, ended_at: s.end })),
@@ -66,6 +73,8 @@ export function fromRows(rows) {
       id: r.id,
       start: minute(r.started_at),
       end: minute(r.ended_at),
+      ...(r.source && r.source !== 'manual' ? { source: r.source } : {}),
+      ...(r.details ? { details: r.details } : {}),
     })),
     workSessions: rows.work_sessions.map((r) => ({
       id: r.id,

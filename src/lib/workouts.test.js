@@ -5,6 +5,7 @@ import {
   getWorkoutWeek,
   getWorkoutStats,
   getWorkoutWeeks,
+  groupWeeksByMonth,
   overlappingWorkouts,
   placeWorkout,
   setDayWorkouts,
@@ -177,5 +178,20 @@ describe('editing a day', () => {
       { id: 'y', start: '2026-11-09T23:30', end: '2026-11-10T00:15' },
     ])
     expect(setDayWorkouts(state, '2026-11-09', []).workouts.map((w) => w.id)).toEqual(['10'])
+  })
+})
+
+describe('groupWeeksByMonth', () => {
+  it('averages workout days per week for each month', () => {
+    const weeks = [
+      { start: '2026-10-26', days: 3, minutes: 90, status: 'hit' },
+      { start: '2026-11-02', days: 4, minutes: 120, status: 'hit' },
+      { start: '2026-11-09', days: 1, minutes: 30, status: 'missed' },
+      { start: '2026-11-16', days: 2, minutes: 60, status: 'pending' },
+    ]
+    expect(groupWeeksByMonth(weeks, 3)).toEqual([
+      { start: '2026-10-01', weeks: 1, days: 3, minutes: 90, onGoal: 1, pending: false },
+      { start: '2026-11-01', weeks: 3, days: 2.3, minutes: 210, onGoal: 1, pending: true },
+    ])
   })
 })

@@ -162,7 +162,11 @@ function parseSpans(list, what) {
       DATE_TIME.test(item.end) &&
       item.start < item.end
     if (!valid) throw new Error(`The backup has an invalid entry in its ${what}.`)
-    return { id: String(item.id), start: item.start, end: item.end }
+    const span = { id: String(item.id), start: item.start, end: item.end }
+    // workouts imported from elsewhere keep where they came from and their sets
+    if (typeof item.source === 'string' && item.source !== 'manual') span.source = item.source
+    if (item.details && typeof item.details === 'object') span.details = item.details
+    return span
   })
 }
 

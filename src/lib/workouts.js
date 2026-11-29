@@ -117,6 +117,35 @@ export function getWorkoutWeek(state, today = new Date()) {
   }
 }
 
+// Weeks grouped by the month their Monday falls in, for long ranges where a
+// bar per week gets too thin: { start (month's first day), weeks, days (avg
+// workout days per week), minutes (total), onGoal (weeks that met the goal),
+// pending (holds the current, unfinished week) }
+export function groupWeeksByMonth(weeks, goal) {
+  const months = new Map()
+  for (const week of weeks) {
+    const key = week.start.slice(0, 7)
+    const month = months.get(key) ?? {
+      start: `${key}-01`,
+      weeks: 0,
+      total: 0,
+      minutes: 0,
+      onGoal: 0,
+      pending: false,
+    }
+    month.weeks += 1
+    month.total += week.days
+    month.minutes += week.minutes
+    if (week.days >= goal) month.onGoal += 1
+    if (week.status === 'pending') month.pending = true
+    months.set(key, month)
+  }
+  return [...months.values()].map(({ total, ...m }) => ({
+    ...m,
+    days: Math.round((total / m.weeks) * 10) / 10,
+  }))
+}
+
 export function getWorkoutStats(state, range = '30d', today = new Date()) {
   const start = workoutStart(state)
   const allWeeks = getWorkoutWeeks(state, start ?? today, today)
@@ -187,9 +216,11 @@ export function overlappingWorkouts(rows, settings) {
 // Replaces the day's workouts with `rows` ({ id, start, end } clock times)
 export function setDayWorkouts(state, date, rows) {
   const kept = state.workouts.filter((w) => spanDay(w, state.settings) !== date)
+  const before = new Map(state.workouts.map((w) => [w.id, w]))
   const edited = rows.map((row) => {
     const { start, end } = placeWorkout(row, state.settings)
-    return { id: row.id, start: stamp(date, start), end: stamp(date, end) }
+    // an imported workout keeps its source and sets when its times change
+    return { ...before.get(row.id), id: row.id, start: stamp(date, start), end: stamp(date, end) }
   })
   return { ...state, workouts: [...kept, ...edited] }
 }
