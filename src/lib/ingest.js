@@ -11,7 +11,9 @@
 //   { "lines": "workout,2026-11-28T18:00:00-06:00,2026-11-28T19:02:00-06:00,Strength
 //               weight,2026-11-28T07:31:00-06:00,174.6,lb" }
 // (workout,start,end,name — the name may contain commas; weight,at,value,unit
-// with unit lb or kg, lb when left out)
+// with unit lb or kg, lb when left out). Workouts come from the Actions app's
+// Find Workout (Apple's Find Health Samples can't read workouts). Overlapping
+// or back-to-back pieces of one workout are merged here as a safety net.
 // Times should be the phone's local time (ISO 8601 from Shortcuts' Format
 // Date). Rise keeps local wall-clock times, so the date and time are taken as
 // written and any offset is ignored.
@@ -92,7 +94,27 @@ export function checkPayload(body) {
     }
     weights.push({ at, kg: Math.round(kg * 100) / 100 })
   }
-  return { workouts, weights, rejected }
+  return { workouts: mergeWorkouts(workouts), weights, rejected }
+}
+
+// Workout pieces that overlap or are within MERGE_GAP minutes of each other
+// become one workout (e.g. the same workout reported twice, or split in two).
+// Real workouts are hours apart, so they never merge. The first
+// piece's name is kept.
+const MERGE_GAP = 10
+export function mergeWorkouts(list) {
+  const sorted = [...list].sort((a, b) => a.start.localeCompare(b.start))
+  const merged = []
+  for (const w of sorted) {
+    const last = merged.at(-1)
+    if (last && minutesOf(w.start) <= minutesOf(last.end) + MERGE_GAP) {
+      if (w.end > last.end) last.end = w.end
+      if (!last.name && w.name) last.name = w.name
+    } else {
+      merged.push({ ...w })
+    }
+  }
+  return merged
 }
 
 // The text-lines format as { workouts, weights } in the JSON shape (lines that
@@ -105,11 +127,11 @@ export function parseLines(text) {
     if (!line) continue
     const pieces = line.split(',')
     const [kind, ...cells] = pieces.map((c) => c.trim())
-    if (/^workout$/i.test(kind)) {
+    if (/^workouts?$/i.test(kind)) {
       const [start, end] = cells
       // the name is everything after the end time, commas and all
       workouts.push({ start, end, name: pieces.slice(3).join(',').trim() })
-    } else if (/^weight$/i.test(kind)) {
+    } else if (/^weights?$/i.test(kind)) {
       const [at, value, unit] = cells
       const number = Number(String(value ?? '').replace(/[^\d.]/g, ''))
       weights.push(/kg/i.test(unit ?? value ?? '') ? { at, kg: number } : { at, lb: number })

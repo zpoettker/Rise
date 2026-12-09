@@ -159,7 +159,9 @@ function CopyField({ label, value }) {
   )
 }
 
-// The steps to build the Shortcut and its automations on the iPhone. It sends
+// The steps to build the Shortcut and its automations on the iPhone (workouts
+// come from the Actions app's Find Workout; Apple's Find Health Samples can't
+// read workouts but can read Weight). It sends
 // one text line per workout or weigh-in (simpler to build than lists of
 // dictionaries): see src/lib/ingest.js for the format.
 function ShortcutGuide() {
@@ -173,15 +175,17 @@ function ShortcutGuide() {
           Tap <b className={b}>+</b> and name the shortcut <b className={b}>Rise Sync</b>.
         </li>
         <li>
-          Add <b className={b}>Find Health Samples</b>: type <i>Workouts</i>, filter{' '}
-          <i>Start Date is in the last 3 days</i>.
+          Install the free <b className={b}>Actions</b> app (by Sindre Sorhus) from the App Store:
+          Apple&apos;s own Health action can&apos;t read workouts, Actions&apos; can. Then add its{' '}
+          <b className={b}>Find Workout</b> action, limited to the last 3 days.
         </li>
         <li>
-          Add <b className={b}>Repeat with Each</b> (it repeats over those samples). Inside it add a{' '}
-          <b className={b}>Text</b> action that reads{' '}
+          Add <b className={b}>Repeat with Each</b> (it repeats over those workouts). Inside it add
+          a <b className={b}>Text</b> action that reads{' '}
           <span className={code}>workout,[Start Date],[End Date],[Type]</span>: insert{' '}
-          <i>Repeat Item</i> three times, tap each to pick Start Date, End Date and Workout Type,
-          and set both dates&apos; format to <i>ISO 8601</i> with the time included.
+          <i>Repeat Item</i> three times, tap each to pick its start date, end date and workout type
+          (or leave the type out), and set both dates&apos; format to <i>ISO 8601</i> with the time
+          included.
         </li>
         <li>
           Add another <b className={b}>Find Health Samples</b>: type <i>Weight</i>, last 3 days,

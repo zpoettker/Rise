@@ -31,8 +31,8 @@ describe('checkPayload', () => {
       ],
     })
     expect(checked.workouts).toEqual([
-      { start: '2026-11-28T18:00', end: '2026-11-28T19:02', name: 'Strength' },
       { start: '2026-11-27T08:00', end: '2026-11-27T09:00' },
+      { start: '2026-11-28T18:00', end: '2026-11-28T19:02', name: 'Strength' },
     ])
     expect(checked.weights).toEqual([
       { at: '2026-11-28T07:31', kg: 79.2 },
@@ -62,14 +62,38 @@ describe('text lines (the Shortcut format)', () => {
       ].join('\n'),
     })
     expect(checked.workouts).toEqual([
-      { start: '2026-12-08T18:00', end: '2026-12-08T19:05', name: 'Traditional Strength Training' },
       { start: '2026-12-07T18:00', end: '2026-12-07T18:45', name: 'Run, easy' },
+      { start: '2026-12-08T18:00', end: '2026-12-08T19:05', name: 'Traditional Strength Training' },
     ])
     expect(checked.weights).toEqual([
       { at: '2026-12-08T07:31', kg: 79.2 },
       { at: '2026-12-07T07:30', kg: 80.1 },
     ])
     expect(checked.rejected).toBe(1)
+  })
+
+  it('merges pieces of one workout (several Active Energy samples) but not separate ones', () => {
+    const checked = checkPayload({
+      lines: [
+        'workout,2026-12-08T18:00:00-06:00,2026-12-08T18:30:00-06:00,Strong',
+        'workout,2026-12-08T18:30:00-06:00,2026-12-08T18:55:00-06:00,Strong',
+        'workout,2026-12-08T19:02:00-06:00,2026-12-08T19:10:00-06:00,Strong', // 7 min gap
+        'workout,2026-12-09T07:00:00-06:00,2026-12-09T07:45:00-06:00,Strong', // next morning
+      ].join('\n'),
+    })
+    expect(checked.workouts).toEqual([
+      { start: '2026-12-08T18:00', end: '2026-12-08T19:10', name: 'Strong' },
+      { start: '2026-12-09T07:00', end: '2026-12-09T07:45', name: 'Strong' },
+    ])
+  })
+
+  it('accepts "workouts," / "weights," and a value with its unit attached', () => {
+    const checked = checkPayload({
+      lines:
+        'workouts,2026-12-08T18:00:00-06:00,2026-12-08T19:00:00-06:00\nweights,2026-12-08T07:31:00-06:00,174.6 lb,lb',
+    })
+    expect(checked.workouts).toEqual([{ start: '2026-12-08T18:00', end: '2026-12-08T19:00' }])
+    expect(checked.weights).toEqual([{ at: '2026-12-08T07:31', kg: 79.2 }])
   })
 
   it('treats a weight with no unit as lb', () => {
