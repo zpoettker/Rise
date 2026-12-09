@@ -12,6 +12,7 @@ import { dayOf } from './logins'
 //   startedAt: number | null,   // ms; null while paused or done
 //   elapsedBefore: number,      // ms from earlier stretches of this run
 //   done: boolean,              // timer mode ran out
+//   category: string | null,    // work category id saved on its sessions
 // }
 
 const stamp = (date) => format(date, "yyyy-MM-dd'T'HH:mm")
@@ -46,17 +47,19 @@ export function saveStretch(state, startMs, endMs) {
   while (start < end) {
     const boundary = nextDayStart(start, state.settings)
     const pieceEnd = boundary < end ? boundary : end
-    sessions.push({
+    const session = {
       id: `t${startMs}-${sessions.length}`,
       start: stamp(start),
       end: stamp(pieceEnd),
-    })
+    }
+    if (state.timer?.category) session.category = state.timer.category
+    sessions.push(session)
     start = pieceEnd
   }
   return { ...state, workSessions: [...state.workSessions, ...sessions] }
 }
 
-export function startTimer(state, mode, durationMinutes = null, now = Date.now()) {
+export function startTimer(state, mode, durationMinutes = null, now = Date.now(), category = null) {
   return {
     ...state,
     timer: {
@@ -65,7 +68,21 @@ export function startTimer(state, mode, durationMinutes = null, now = Date.now()
       startedAt: now,
       elapsedBefore: 0,
       done: false,
+      category,
     },
+  }
+}
+
+// Switches the category of the current run. While running, the time so far is
+// saved under the old category and the clock carries on under the new one.
+export function setTimerCategory(state, category, now = Date.now()) {
+  const { timer } = state
+  if (!timer || (timer.category ?? null) === category) return state
+  if (!timer.startedAt) return { ...state, timer: { ...timer, category } }
+  const saved = saveStretch(state, timer.startedAt, now)
+  return {
+    ...saved,
+    timer: { ...timer, category, startedAt: now, elapsedBefore: timerElapsed(timer, now) },
   }
 }
 

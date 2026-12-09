@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNow } from '../hooks/useNow'
+import { activeCategories, categoryOf, NONE } from '../lib/categories'
 import { dayOf, toDateKey } from '../lib/logins'
 import { spanDay, spanMinutes } from '../lib/spans'
 import { formatDuration } from '../lib/stats'
@@ -10,6 +11,7 @@ import {
   MINUTE,
   pauseTimer,
   resumeTimer,
+  setTimerCategory,
   settleTimer,
   startTimer,
   stopTimer,
@@ -46,6 +48,10 @@ export function WorkTimerCard({ state, setState }) {
   const [minutes, setMinutes] = useState(25)
   const [logged, setLogged] = useState(null)
   const [editingGoal, setEditingGoal] = useState(false)
+  // the category for the next run: starts as the last session's
+  const [nextCategory, setNextCategory] = useState(
+    () => state.workSessions.at(-1)?.category ?? null,
+  )
 
   // a countdown that hits zero while the page is open: save it and chime
   useEffect(() => {
@@ -93,10 +99,19 @@ export function WorkTimerCard({ state, setState }) {
     .reduce((sum, s) => sum + spanMinutes(s), 0)
   const todayMinutes = savedToday + (running ? Math.floor((now - timer.startedAt) / MINUTE) : 0)
 
+  // a category that's since been removed falls back to None
+  const choices = activeCategories(settings)
+  const category = timer ? (timer.category ?? null) : nextCategory
+  const shownCategory = choices.some((c) => c.id === category) ? category : null
+  const chooseCategory = (id) => {
+    if (timer) setState((s) => setTimerCategory(s, id, Date.now()))
+    else setNextCategory(id)
+  }
+
   const act = (change) => setState((s) => change(s, Date.now()))
   const start = () => {
     setLogged(null)
-    act((s, t) => startTimer(s, mode, mode === 'timer' ? minutes : null, t))
+    act((s, t) => startTimer(s, mode, mode === 'timer' ? minutes : null, t, shownCategory))
   }
   const stop = () => {
     setLogged(elapsed)
@@ -236,6 +251,14 @@ export function WorkTimerCard({ state, setState }) {
             </>
           )}
           {timer?.done && <Button onClick={finish}>Done</Button>}
+          {!timer?.done && choices.length > 0 && (
+            <CategoryPicker
+              settings={settings}
+              choices={choices}
+              value={shownCategory}
+              onChange={chooseCategory}
+            />
+          )}
 
           {logged != null && !timer && (
             <p className="text-sm font-bold text-accent-700">
@@ -337,6 +360,45 @@ function TodayBar({ minutes, goal, onChangeGoal }) {
           ))}
       </div>
     </div>
+  )
+}
+
+// Which category the time goes to: a pill with the category's colour over a
+// native select (so phones get their own picker). Switching while the clock
+// runs splits the session there.
+function CategoryPicker({ settings, choices, value, onChange }) {
+  const { color } = categoryOf(settings, value)
+  return (
+    <label className="relative flex items-center rounded-full border border-line bg-white/70 text-sm font-bold text-ink transition-colors focus-within:border-accent-400 hover:border-accent-300">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-3.5 size-2.5 rounded-full"
+        style={{ backgroundColor: color }}
+      />
+      <select
+        aria-label="Category"
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value || null)}
+        className="cursor-pointer appearance-none rounded-full bg-transparent py-2.5 pr-9 pl-8 outline-none"
+      >
+        <option value="">{NONE.name}</option>
+        {choices.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+      <svg
+        viewBox="0 0 20 20"
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 size-4 text-ink-soft"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+      >
+        <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </label>
   )
 }
 

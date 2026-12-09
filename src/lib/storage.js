@@ -1,4 +1,5 @@
 import { readCustom, readCustomLog } from './customConfig'
+import { readWorkCategories } from './categories'
 import { createInitialState, DEFAULT_SETTINGS, readEnabledTrackers, readWorkGoals } from './logins'
 
 // Data saved before accounts (and the local-only copy without Supabase) lives
@@ -31,6 +32,7 @@ export function loadState(key = STORAGE_KEY) {
         ...DEFAULT_SETTINGS,
         ...saved,
         workGoals: readWorkGoals(parsed.settings),
+        workCategories: readWorkCategories(parsed.settings),
         custom: readCustom(parsed.settings),
         enabledTrackers: readEnabledTrackers(parsed.settings),
       },
@@ -85,7 +87,10 @@ export function loadCelebrations() {
 
 export function saveCelebration(id, periodKey) {
   try {
-    localStorage.setItem(CELEBRATIONS_KEY, JSON.stringify({ ...loadCelebrations(), [id]: periodKey }))
+    localStorage.setItem(
+      CELEBRATIONS_KEY,
+      JSON.stringify({ ...loadCelebrations(), [id]: periodKey }),
+    )
   } catch {
     // blocked storage just means the celebration may replay
   }

@@ -6,6 +6,7 @@ import {
   pauseTimer,
   resumeTimer,
   saveStretch,
+  setTimerCategory,
   settleTimer,
   startTimer,
   stopTimer,
@@ -46,6 +47,44 @@ describe('stopwatch', () => {
       ['2026-11-16T22:00', '2026-11-17T04:00'],
       ['2026-11-17T04:00', '2026-11-17T06:00'],
     ])
+  })
+})
+
+describe('categories', () => {
+  const cats = (state) => state.workSessions.map((s) => s.category)
+
+  it("tags saved sessions with the timer's category", () => {
+    let state = startTimer(createInitialState(), 'stopwatch', null, at(16, 9), 'school')
+    state = stopTimer(state, at(16, 10))
+    expect(cats(state)).toEqual(['school'])
+    // no category: no field at all
+    state = stopTimer(startTimer(state, 'stopwatch', null, at(16, 11)), at(16, 12))
+    expect(state.workSessions[1]).not.toHaveProperty('category')
+  })
+
+  it('splits the run when the category changes while running', () => {
+    let state = startTimer(createInitialState(), 'timer', 60, at(16, 9), 'school')
+    state = setTimerCategory(state, 'coding', at(16, 9, 20))
+    expect(cats(state)).toEqual(['school'])
+    expect(timerElapsed(state.timer, at(16, 9, 30))).toBe(30 * MINUTE) // the clock carries on
+    state = stopTimer(state, at(16, 9, 45))
+    expect(spans(state)).toEqual([
+      ['2026-11-16T09:00', '2026-11-16T09:20'],
+      ['2026-11-16T09:20', '2026-11-16T09:45'],
+    ])
+    expect(cats(state)).toEqual(['school', 'coding'])
+  })
+
+  it('just switches while paused, and ignores the same category', () => {
+    let state = pauseTimer(
+      startTimer(createInitialState(), 'stopwatch', null, at(16, 9)),
+      at(16, 10),
+    )
+    const same = setTimerCategory(state, null, at(16, 10, 5))
+    expect(same).toBe(state)
+    state = setTimerCategory(state, 'misc', at(16, 10, 5))
+    expect(state.workSessions).toHaveLength(1)
+    expect(state.timer).toMatchObject({ category: 'misc', startedAt: null })
   })
 })
 

@@ -6,7 +6,11 @@ function sample() {
   const state = setLoginTime(createInitialState(), '2026-11-24', '08:10')
   state.settings.name = 'Zach'
   state.workouts = [{ id: 'w1', start: '2026-11-24T18:00', end: '2026-11-24T19:00' }]
-  state.workSessions = [{ id: 's1', start: '2026-11-24T09:00', end: '2026-11-24T10:30' }]
+  state.workSessions = [
+    { id: 's1', start: '2026-11-24T09:00', end: '2026-11-24T10:30' },
+    { id: 's2', start: '2026-11-24T11:00', end: '2026-11-24T12:00', category: 'coding' },
+  ]
+  state.settings.workCategories = [{ id: 'coding', name: 'Coding', color: 'plum' }]
   state.weights = [{ id: 'k1', at: '2026-11-24T07:00', kg: 82.6896 }]
   state.customLog = { '2026-11-23': true }
   state.customSlips = { '2026-11-22': true }
@@ -31,6 +35,8 @@ describe('rows', () => {
     expect(back.customLog).toEqual(state.customLog)
     expect(back.customSlips).toEqual(state.customSlips)
     expect(back.settings.name).toBe('Zach')
+    expect(back.settings.workCategories).toEqual(state.settings.workCategories)
+    expect(rows.work_sessions.map((r) => r.category)).toEqual([null, 'coding'])
     expect(back.timer).toEqual(state.timer)
   })
 
@@ -99,7 +105,7 @@ describe('diffRows', () => {
     expect(diff.tables.wake_logs.upsert).toEqual([
       { date: '2026-11-24', time: '07:55', edited: true },
     ])
-    expect(diff.tables.work_sessions.remove.map((r) => r.id)).toEqual(['s1'])
+    expect(diff.tables.work_sessions.remove.map((r) => r.id)).toEqual(['s1', 's2'])
     expect(diff.tables.custom_days.remove).toEqual([{ date: '2026-11-22', kind: 'slip' }])
   })
 

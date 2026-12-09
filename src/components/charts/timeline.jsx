@@ -6,16 +6,7 @@ import { timeLabel } from '../../lib/timeline'
 // both draw the same grid of days against a time-of-day axis.
 
 const LABEL_EVERY = 120 // minutes between hour labels
-// block shade by length (blockLevel): under 30m, 30m–1h, 1–2h, 2h+
-const BLOCK_FILLS = [null, 'bg-accent-200', 'bg-accent-300', 'bg-accent-500', 'bg-accent-700']
-const BLOCK_HOVER = [
-  null,
-  'hover:bg-accent-300',
-  'hover:bg-accent-400',
-  'hover:bg-accent-600',
-  'hover:bg-accent-800',
-]
-const LEGEND = ['< 30m', '30m–1h', '1–2h', '2h+']
+// blocks are filled with their category's colour (block.color)
 
 // "9 AM", "12 PM"; minutes past 24:00 wrap to the next morning
 function hourLabel(minute) {
@@ -113,12 +104,16 @@ export function TimelineGrid({
                       key={block.id ?? i}
                       onMouseEnter={onHoverBlock ? (e) => onHoverBlock(e, day, block) : undefined}
                       onMouseLeave={onLeaveBlock}
-                      className={`absolute inset-y-0.5 min-w-1 origin-left rounded-[4px] shadow-[inset_0_2px_0_rgb(255_255_255/0.25)] transition-colors ${
+                      className={`absolute inset-y-0.5 min-w-1 origin-left rounded-[4px] shadow-[inset_0_2px_0_rgb(255_255_255/0.25)] transition-[filter] ${
                         block.running
-                          ? `animate-glow ${BLOCK_FILLS[block.level]}`
-                          : `animate-slide ${BLOCK_FILLS[block.level]} ${editing ? '' : BLOCK_HOVER[block.level]}`
+                          ? 'animate-glow'
+                          : `animate-slide ${editing ? '' : 'hover:brightness-90'}`
                       }`}
-                      style={{ left: at(block.start), width: `${(block.minutes / span) * 100}%` }}
+                      style={{
+                        left: at(block.start),
+                        width: `${(block.minutes / span) * 100}%`,
+                        backgroundColor: block.color,
+                      }}
                     />
                   ),
                 )}
@@ -145,13 +140,13 @@ export function TimelineGrid({
   )
 }
 
-export function BlockLegend() {
+// The categories' colours: `categories` is [{ id, name, color }]
+export function BlockLegend({ categories }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-ink-soft">
-      <span>Block length</span>
-      {LEGEND.map((label, i) => (
-        <span key={label} className="flex items-center gap-1.5">
-          <span className={`h-3 w-5 rounded-[3px] ${BLOCK_FILLS[i + 1]}`} /> {label}
+      {categories.map((c) => (
+        <span key={c.id ?? 'none'} className="flex items-center gap-1.5">
+          <span className="h-3 w-5 rounded-[3px]" style={{ backgroundColor: c.color }} /> {c.name}
         </span>
       ))}
     </div>
@@ -184,12 +179,14 @@ function EditableBlock({ block, at, span, selected, dragging, onGrab }) {
   return (
     <div
       onPointerDown={(e) => onGrab(e, block, 'move')}
-      className={`group absolute inset-y-0.5 rounded-[4px] shadow-[inset_0_2px_0_rgb(255_255_255/0.25)] ${
-        BLOCK_FILLS[block.level]
-      } ${dragging ? 'cursor-grabbing' : 'cursor-grab'} ${
+      className={`group absolute inset-y-0.5 rounded-[4px] shadow-[inset_0_2px_0_rgb(255_255_255/0.25)] ${dragging ? 'cursor-grabbing' : 'cursor-grab'} ${
         selected ? 'z-10 ring-2 ring-accent-700 ring-offset-1 ring-offset-white' : ''
       } ${block.invalid ? 'opacity-50' : ''}`}
-      style={{ left: at(block.start), width: `${(block.minutes / span) * 100}%` }}
+      style={{
+        left: at(block.start),
+        width: `${(block.minutes / span) * 100}%`,
+        backgroundColor: block.color,
+      }}
     >
       {['left', 'right'].map((side) => (
         <span

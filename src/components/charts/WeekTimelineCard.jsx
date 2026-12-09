@@ -1,6 +1,7 @@
 import { addWeeks, format, parseISO, startOfWeek } from 'date-fns'
 import { useState } from 'react'
 import { useHoverTooltip } from '../../hooks/useHoverTooltip'
+import { categoryOf, legendCategories } from '../../lib/categories'
 import { toDateKey } from '../../lib/logins'
 import { formatDuration } from '../../lib/stats'
 import { getWeekTimeline, workStart } from '../../lib/work'
@@ -12,7 +13,7 @@ import { BlockLegend, PencilIcon, TimelineGrid } from './timeline'
 
 // A week's work sessions on a time-of-day axis, one row per day (Mon–Sun),
 // so you can see when you focus and where the day breaks up. Blocks are
-// shaded by length. Arrows page back to earlier weeks (as far as the first
+// coloured by category. Arrows page back to earlier weeks (as far as the first
 // session) and forward to this week. On this week, today's row is
 // highlighted, its running block grows live and a line marks the time now.
 // The pencil opens the week in the edit popup (`onEdit(day)`).
@@ -25,6 +26,7 @@ export function WeekTimelineCard({ state, today, now, onEdit }) {
   const sessions = timeline.days.reduce((sum, d) => sum + d.blocks.length, 0)
   // the pencil opens on today for this week, else on the week's Monday
   const editDay = offset === 0 ? toDateKey(today) : timeline.start
+  const used = timeline.days.flatMap((d) => d.blocks.map((b) => b.category))
 
   return (
     <Card className="space-y-4">
@@ -86,7 +88,7 @@ export function WeekTimelineCard({ state, today, now, onEdit }) {
           onHoverBlock={(e, day, block) =>
             show(e, {
               date: format(parseISO(day.date), 'EEE, MMM d'),
-              detail: `${timeLabel(block.start)} – ${block.running ? 'now' : timeLabel(block.end)} · ${formatDuration(block.minutes)}`,
+              detail: `${categoryOf(state.settings, block.category).name} · ${timeLabel(block.start)} – ${block.running ? 'now' : timeLabel(block.end)} · ${formatDuration(block.minutes)}`,
             })
           }
           onLeaveBlock={hide}
@@ -95,7 +97,7 @@ export function WeekTimelineCard({ state, today, now, onEdit }) {
       </div>
 
       <div className="border-t border-line pt-4">
-        <BlockLegend />
+        <BlockLegend categories={legendCategories(state.settings, used)} />
       </div>
     </Card>
   )

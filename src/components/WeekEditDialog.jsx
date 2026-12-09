@@ -1,10 +1,10 @@
 import { addWeeks, parseISO, startOfWeek } from 'date-fns'
 import { useEffect, useRef, useState } from 'react'
+import { categoryColor, legendCategories } from '../lib/categories'
 import { MAX_WORK_GOAL_MINUTES, MIN_WORK_GOAL_MINUTES } from '../lib/logins'
 import { formatDuration } from '../lib/stats'
 import {
   applyWeekBlocks,
-  blockLevel,
   getWeekTimeline,
   goalOn,
   setWeekGoal,
@@ -35,7 +35,8 @@ const minutesOf = (time) => {
 // Edit a week's work sessions, a bit like a video editor's timeline: drag a
 // block's edges to resize it, drag the block to move it (to another time or
 // day), drag across empty space to add one (or click for 30 minutes), and
-// select one + Delete (or the trash button) to remove it. Opened from the
+// select one + Delete (or the trash button) to remove it; a selected block's
+// category is picked from the legend. Opened from the
 // timeline's pencil or a Work calendar day, which is highlighted (`day`).
 // Changes stay in a draft until Save. Blocks snap to 5 minutes, can't overlap,
 // stay inside their day (from the day start) and can't go into the future; a
@@ -67,7 +68,11 @@ export function WeekEditDialog({ state, setState, today, now, day, onClose }) {
     const blocks = [
       ...draft
         .filter((b) => b.day === d.date)
-        .map((b) => ({ ...b, minutes: b.end - b.start, level: blockLevel(b.end - b.start) })),
+        .map((b) => ({
+          ...b,
+          minutes: b.end - b.start,
+          color: categoryColor(state.settings, b.category),
+        })),
       ...d.blocks.filter((b) => b.running).map((b) => ({ ...b, id: 'running' })),
     ]
     const minutes = blocks.reduce((sum, b) => sum + b.minutes, 0)
@@ -225,6 +230,12 @@ export function WeekEditDialog({ state, setState, today, now, day, onClose }) {
     return () => window.removeEventListener('keydown', onKey, true)
   })
 
+  const selectedBlock = draft.find((b) => b.id === selected)
+  const legend = legendCategories(
+    state.settings,
+    draft.map((b) => b.category),
+  )
+
   const save = () => {
     const week = timeline.start
     setState((s) =>
@@ -349,7 +360,7 @@ export function WeekEditDialog({ state, setState, today, now, day, onClose }) {
 
         <p className="text-sm text-ink-soft">
           Drag edges to resize · drag a block to move it · drag on empty space to add · select one
-          and press Delete to remove
+          to change its category, or press Delete to remove it
         </p>
 
         <TimelineGrid
@@ -367,7 +378,36 @@ export function WeekEditDialog({ state, setState, today, now, day, onClose }) {
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          <BlockLegend />
+          {selectedBlock ? (
+            <div
+              role="radiogroup"
+              aria-label="Category of the selected block"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {legend.map((c) => {
+                const on = (selectedBlock.category ?? null) === c.id
+                return (
+                  <button
+                    key={c.id ?? 'none'}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => update(selectedBlock.id, { category: c.id })}
+                    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors ${
+                      on
+                        ? 'border-ink bg-white text-ink'
+                        : 'border-line text-ink-soft hover:border-ink-soft'
+                    }`}
+                  >
+                    <span className="size-2.5 rounded-full" style={{ backgroundColor: c.color }} />
+                    {c.name}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <BlockLegend categories={legend} />
+          )}
           <div className="flex items-center gap-2">
             <button
               type="button"

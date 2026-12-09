@@ -10,7 +10,7 @@ const CHUNK = 500 // rows per write, so a big first upload isn't one huge reques
 const COLUMNS = {
   wake_logs: 'date, time, edited',
   workouts: 'id, started_at, ended_at, source, external_id, details',
-  work_sessions: 'id, started_at, ended_at',
+  work_sessions: 'id, started_at, ended_at, category',
   weights: 'id, at, kg',
   custom_days: 'date, kind',
 }

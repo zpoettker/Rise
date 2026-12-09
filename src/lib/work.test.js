@@ -3,7 +3,7 @@ import { createInitialState, updateSettings } from './logins'
 import {
   getHoursBars,
   applyWeekBlocks,
-  blockLevel,
+  getCategoryBreakdown,
   getWeekTimeline,
   getWorkRecords,
   getWorkDays,
@@ -65,7 +65,11 @@ describe('getWorkDays', () => {
 
   it('tracks weekends when turned on', () => {
     const state = stateWith({ 6: 6, 7: 6 }, { workWeekends: true })
-    expect(getWorkDays(state, day(1), day(8)).map((d) => d.status)).toEqual(['hit', 'hit', 'pending'])
+    expect(getWorkDays(state, day(1), day(8)).map((d) => d.status)).toEqual([
+      'hit',
+      'hit',
+      'pending',
+    ])
   })
 
   it('adds up several sessions in a day', () => {
@@ -140,7 +144,11 @@ describe('goal history', () => {
   it('finds the entry in effect, marking the starting goal', () => {
     const { settings } = ramp()
     expect(goalEntryOn(settings, '2026-10-01')).toMatchObject({ minutes: 120, first: true })
-    expect(goalEntryOn(settings, '2026-11-12')).toEqual({ from: '2026-11-09', minutes: 180, first: false })
+    expect(goalEntryOn(settings, '2026-11-12')).toEqual({
+      from: '2026-11-09',
+      minutes: 180,
+      first: false,
+    })
   })
 
   it('replaces a change that starts on the same day', () => {
@@ -163,7 +171,7 @@ describe('getHoursBars', () => {
     return setWorkGoal(s, 240, '2026-11-09')
   }
 
-  it('gives one bar per tracked day with that day\'s goal', () => {
+  it("gives one bar per tracked day with that day's goal", () => {
     const { by, bars } = getHoursBars(state(), '7d', day(10))
     expect(by).toBe('day')
     expect(bars.map((b) => [b.key.slice(8), b.minutes / 60, b.goal / 60, b.met])).toEqual([
@@ -179,10 +187,12 @@ describe('getHoursBars', () => {
   it('averages each week for long ranges, leaving out an empty today', () => {
     const { by, bars } = getHoursBars(state(), 'all', day(10))
     expect(by).toBe('week')
-    expect(bars.map((b) => [b.key, b.minutes / 60, b.goal / 60, b.met, b.metDays, b.days])).toEqual([
-      ['2026-11-02', 2.5, 3, false, 3, 5],
-      ['2026-11-09', 4.5, 4, true, 1, 1],
-    ])
+    expect(bars.map((b) => [b.key, b.minutes / 60, b.goal / 60, b.met, b.metDays, b.days])).toEqual(
+      [
+        ['2026-11-02', 2.5, 3, false, 3, 5],
+        ['2026-11-09', 4.5, 4, true, 1, 1],
+      ],
+    )
   })
 })
 
@@ -220,7 +230,7 @@ describe('getWorkRecords', () => {
 })
 
 describe('getWeekTimeline', () => {
-  it('places this week\'s sessions on each day, with a running stretch live', () => {
+  it("places this week's sessions on each day, with a running stretch live", () => {
     const state = stateWith({ 2: 2, 4: 1 }) // 9 AM each
     state.workSessions.push({ id: 'late', start: '2026-11-03T23:00', end: '2026-11-04T01:30' }) // Tue night
     state.workSessions.push({ id: 'old', start: '2026-10-30T09:00', end: '2026-10-30T10:00' }) // last week
@@ -228,12 +238,16 @@ describe('getWeekTimeline', () => {
     const t = getWeekTimeline(state, day(4), day(4, 14).getTime())
 
     expect(t.days.map((d) => d.date.slice(8))).toEqual(['02', '03', '04', '05', '06', '07', '08'])
-    expect(t.days[0].blocks).toEqual([{ start: 540, end: 660, minutes: 120, level: 4 }])
+    expect(t.days[0].blocks).toEqual([
+      { start: 540, end: 660, minutes: 120, category: null, color: '#409d34' },
+    ])
     // after midnight still belongs to Tuesday, so it runs past 24:00
-    expect(t.days[1].blocks).toEqual([{ start: 1380, end: 1530, minutes: 150, level: 4 }])
+    expect(t.days[1].blocks).toEqual([
+      { start: 1380, end: 1530, minutes: 150, category: null, color: '#409d34' },
+    ])
     expect(t.days[2].blocks).toEqual([
-      { start: 540, end: 600, minutes: 60, level: 3 },
-      { start: 780, end: 840, minutes: 60, level: 3, running: true },
+      { start: 540, end: 600, minutes: 60, category: null, color: '#409d34' },
+      { start: 780, end: 840, minutes: 60, category: null, color: '#409d34', running: true },
     ])
     expect(t.days[2]).toMatchObject({ minutes: 120, today: true, future: false })
     expect(t.days[3].future).toBe(true)
@@ -243,9 +257,28 @@ describe('getWeekTimeline', () => {
   })
 })
 
-describe('timeline weeks and shading', () => {
-  it('shades blocks by length', () => {
-    expect([20, 30, 75, 120].map(blockLevel)).toEqual([1, 2, 3, 4])
+describe('timeline weeks and categories', () => {
+  it("colours blocks by category, the running one by the timer's", () => {
+    const state = stateWith({ 4: 1 })
+    state.workSessions[0].category = 'coding'
+    state.workSessions.push({
+      id: 'x',
+      start: '2026-11-04T11:00',
+      end: '2026-11-04T12:00',
+      category: 'gone',
+    })
+    state.timer = {
+      mode: 'stopwatch',
+      startedAt: day(4, 13).getTime(),
+      elapsedBefore: 0,
+      category: 'school',
+    }
+    const blocks = getWeekTimeline(state, day(4), day(4, 14).getTime()).days[2].blocks
+    expect(blocks.map((b) => [b.category, b.color])).toEqual([
+      ['coding', '#8f5bb0'],
+      ['gone', '#409d34'], // a deleted category shows as None
+      ['school', '#4f74c8'],
+    ])
   })
 
   it('can show an earlier week, still marking today correctly', () => {
@@ -268,12 +301,22 @@ describe('editing a week', () => {
     return s
   }
 
-  it('turns the week\'s sessions into blocks', () => {
+  it("turns the week's sessions into blocks", () => {
     expect(weekBlocks(state(), week)).toEqual([
-      { id: '2', day: '2026-11-02', start: 540, end: 660 },
-      { id: 'late', day: '2026-11-03', start: 1380, end: 1530 },
-      { id: '4', day: '2026-11-04', start: 540, end: 600 },
+      { id: '2', day: '2026-11-02', start: 540, end: 660, category: null },
+      { id: 'late', day: '2026-11-03', start: 1380, end: 1530, category: null },
+      { id: '4', day: '2026-11-04', start: 540, end: 600, category: null },
     ])
+  })
+
+  it("keeps each block's category through an edit", () => {
+    const s = state()
+    s.workSessions[0].category = 'school'
+    const blocks = weekBlocks(s, week)
+    blocks[1] = { ...blocks[1], category: 'coding' }
+    const saved = applyWeekBlocks(s, week, blocks)
+    const byId = Object.fromEntries(saved.workSessions.map((x) => [x.id, x.category]))
+    expect(byId).toEqual({ 2: 'school', late: 'coding', 4: undefined, other: undefined })
   })
 
   it('saves edited, moved, added and deleted blocks back as sessions', () => {
@@ -283,18 +326,22 @@ describe('editing a week', () => {
     blocks.splice(2, 1) // deleted
     blocks.push({ id: 'new', day: '2026-11-06', start: 780, end: 810 }) // added
     const saved = applyWeekBlocks(state(), week, blocks)
-    expect(saved.workSessions.map(({ id, start, end }) => [id, start, end]).sort()).toEqual([
-      ['2', '2026-11-02T08:30', '2026-11-02T11:30'],
-      ['late', '2026-11-05T10:00', '2026-11-05T12:30'],
-      ['new', '2026-11-06T13:00', '2026-11-06T13:30'],
-      ['other', '2026-11-10T09:00', '2026-11-10T10:00'],
-    ].sort())
+    expect(saved.workSessions.map(({ id, start, end }) => [id, start, end]).sort()).toEqual(
+      [
+        ['2', '2026-11-02T08:30', '2026-11-02T11:30'],
+        ['late', '2026-11-05T10:00', '2026-11-05T12:30'],
+        ['new', '2026-11-06T13:00', '2026-11-06T13:30'],
+        ['other', '2026-11-10T09:00', '2026-11-10T10:00'],
+      ].sort(),
+    )
     // round trip: the same blocks come back out
     expect(weekBlocks(saved, week)).toHaveLength(3)
   })
 
   it('writes a block past midnight as the next calendar day', () => {
-    const saved = applyWeekBlocks(state(), week, [{ id: 'n', day: '2026-11-02', start: 1410, end: 1470 }])
+    const saved = applyWeekBlocks(state(), week, [
+      { id: 'n', day: '2026-11-02', start: 1410, end: 1470 },
+    ])
     const n = saved.workSessions.find((s) => s.id === 'n')
     expect([n.start, n.end]).toEqual(['2026-11-02T23:30', '2026-11-03T00:30'])
   })
@@ -303,8 +350,11 @@ describe('editing a week', () => {
 describe('setWeekGoal', () => {
   // 2h from the start, 6h from Mon Nov 2, a mid-week change to 7h on Thu Nov 12
   const settings = () =>
-    setWorkGoal(setWorkGoal(setWorkGoal(createInitialState(), 120, '2000-01-01'), 360, '2026-11-02'), 420, '2026-11-12')
-      .settings
+    setWorkGoal(
+      setWorkGoal(setWorkGoal(createInitialState(), 120, '2000-01-01'), 360, '2026-11-02'),
+      420,
+      '2026-11-12',
+    ).settings
   const summary = (s) => s.workGoals.map((g) => `${g.from}=${g.minutes / 60}h`).join(' ')
 
   it('changes just that week and puts the old goal back after it', () => {
@@ -323,5 +373,37 @@ describe('setWeekGoal', () => {
   it('merges entries that end up the same', () => {
     const s = setWeekGoal(settings(), '2026-11-02', 120, 'onward')
     expect(summary(s)).toBe('2000-01-01=2h 2026-11-12=7h')
+  })
+})
+
+describe('getCategoryBreakdown', () => {
+  it('adds up time per category in the range, biggest first, live timer included', () => {
+    const state = stateWith({ 2: 2, 4: 1, 10: 3 }) // Nov 10 is outside the range
+    state.workSessions[0].category = 'school' // Nov 2, 2h
+    state.timer = {
+      mode: 'stopwatch',
+      startedAt: day(4, 13).getTime(),
+      elapsedBefore: 0,
+      category: 'school',
+    }
+    const r = getCategoryBreakdown(
+      state,
+      '2026-11-02',
+      '2026-11-08',
+      day(4, 13).getTime() + 30 * 60000,
+    )
+    expect(r.total).toBe(120 + 60 + 30)
+    expect(r.categories.map((c) => [c.name, c.minutes])).toEqual([
+      ['School', 150],
+      ['None', 60],
+    ])
+    expect(r.categories[0].share).toBeCloseTo(150 / 210)
+  })
+
+  it('is empty with no work', () => {
+    expect(getCategoryBreakdown(stateWith({}), '2026-11-02', '2026-11-08')).toEqual({
+      total: 0,
+      categories: [],
+    })
   })
 })

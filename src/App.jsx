@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CastleCard } from './components/charts/CastleCard'
 import { HitRateCard } from './components/charts/HitRateCard'
+import { CategoryCard } from './components/charts/CategoryCard'
 import { HoursBarsCard } from './components/charts/HoursBarsCard'
 import { MonthCalendar } from './components/charts/MonthCalendar'
 import { WeekProgressCard } from './components/charts/WeekProgressCard'
@@ -41,7 +42,14 @@ import { useStuck } from './hooks/useStuck'
 import { useSync } from './hooks/useSync'
 import { SyncScreen } from './components/SyncScreen'
 import { useTrackerTab } from './hooks/useTrackerTab'
-import { dayOf, deleteLogin, isMorningDay, setLoginTime, toDateKey, updateSettings } from './lib/logins'
+import {
+  dayOf,
+  deleteLogin,
+  isMorningDay,
+  setLoginTime,
+  toDateKey,
+  updateSettings,
+} from './lib/logins'
 import { describeLogin, greeting, isNewBestToday } from './lib/stats'
 import { deleteWeight, saveWeight } from './lib/weights'
 import { allHeading, getAllToday } from './lib/all'
@@ -59,9 +67,16 @@ const TAB_OPTIONS = [
 function tabOptions(settings) {
   const options = [...TAB_OPTIONS]
   if (settings.custom) {
-    options.push({ value: 'custom', label: settings.custom.name, icon: CUSTOM_ICONS[settings.custom.icon] })
+    options.push({
+      value: 'custom',
+      label: settings.custom.name,
+      icon: CUSTOM_ICONS[settings.custom.icon],
+    })
   }
-  return [...options.filter((o) => settings.enabledTrackers.includes(o.value)), { value: 'all', label: 'All' }]
+  return [
+    ...options.filter((o) => settings.enabledTrackers.includes(o.value)),
+    { value: 'all', label: 'All' },
+  ]
 }
 
 const RANGE_OPTIONS = [
@@ -188,15 +203,17 @@ function App({ session }) {
               `${greeting(new Date(now), state.settings)}${state.settings.name ? `, ${state.settings.name}` : ''}`}
           </h1>
           <p className="mt-2 text-lg text-ink-soft">
-            {allToday
-              ? `${allToday.done} of ${allToday.total} done today`
-              : isMorning
-                ? morningLine
-                : <HighlightedLine
-                    line={summary.line}
-                    highlight={summary.highlight}
-                    animate={goal.playing}
-                  />}
+            {allToday ? (
+              `${allToday.done} of ${allToday.total} done today`
+            ) : isMorning ? (
+              morningLine
+            ) : (
+              <HighlightedLine
+                line={summary.line}
+                highlight={summary.highlight}
+                animate={goal.playing}
+              />
+            )}
           </p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1 self-start">
@@ -258,7 +275,9 @@ function App({ session }) {
             ))}
           </div>
 
-          {summary.week && <WeekProgressCard week={summary.week} onSelectDay={setEditingWorkouts} />}
+          {summary.week && (
+            <WeekProgressCard week={summary.week} onSelectDay={setEditingWorkouts} />
+          )}
           {tab === 'work' && <WorkTimerCard state={state} setState={setState} />}
           {summary.castle && <CastleCard castle={summary.castle} />}
 
@@ -301,7 +320,16 @@ function App({ session }) {
 
           {summary.extra && <MoreStatsCard stats={summary.extra} />}
           {tab === 'work' && (
-            <WeekTimelineCard state={state} today={today} now={now} onEdit={setEditingWeek} />
+            <>
+              <WeekTimelineCard state={state} today={today} now={now} onEdit={setEditingWeek} />
+              <CategoryCard
+                state={state}
+                today={today}
+                now={now}
+                range={range}
+                rangeLabel={RANGE_LABELS[range]}
+              />
+            </>
           )}
 
           {tracker.heatmapLast && <YearHeatmap tracker={tracker} state={state} today={today} />}
@@ -423,19 +451,26 @@ function App({ session }) {
         <CustomSettingsDialog
           custom={customDialog === 'new' ? null : state.settings.custom}
           todayKey={todayKey}
-          daysLogged={Object.keys(state.customLog ?? {}).length + Object.keys(state.customSlips ?? {}).length}
+          daysLogged={
+            Object.keys(state.customLog ?? {}).length + Object.keys(state.customSlips ?? {}).length
+          }
           onClose={() => {
             setCustomDialog(null)
             setSettingsOpen(false)
           }}
           onSave={(custom) => {
-            setState((s) => updateSettings(s, { custom, enabledTrackers: withCustom(s.settings, true) }))
+            setState((s) =>
+              updateSettings(s, { custom, enabledTrackers: withCustom(s.settings, true) }),
+            )
             setCustomDialog(null)
             setSettingsOpen(false)
           }}
           onRemove={() => {
             setState((s) => ({
-              ...updateSettings(s, { custom: null, enabledTrackers: withCustom(s.settings, false) }),
+              ...updateSettings(s, {
+                custom: null,
+                enabledTrackers: withCustom(s.settings, false),
+              }),
               customLog: {},
               customSlips: {},
             }))
@@ -495,13 +530,19 @@ function HeaderIcon({ tab, settings, celebrate, met, playing, playKey, onReplay 
             className={`${icon} ${playing ? 'animate-target-turn' : met ? '-rotate-[35deg]' : ''}`}
             strokeWidth={1.75}
           />
-          {met && <Arrow className={`absolute inset-0 size-19 ${playing ? 'animate-arrow-in' : ''}`} />}
+          {met && (
+            <Arrow className={`absolute inset-0 size-19 ${playing ? 'animate-arrow-in' : ''}`} />
+          )}
         </span>
       </>
     )
   } else {
     const motion = playing
-      ? { workout: 'animate-dumbbell-slam', work: 'animate-laptop-pop', custom: 'animate-wiggle-grow' }[tab]
+      ? {
+          workout: 'animate-dumbbell-slam',
+          work: 'animate-laptop-pop',
+          custom: 'animate-wiggle-grow',
+        }[tab]
       : ''
     art = (
       <>
@@ -669,7 +710,11 @@ function StatCard({ card, compact = false }) {
         {card.value}
         <Unit unit={card.unit} value={card.value} />
         {card.badge && (
-          <span className={`ml-2 ${compact ? 'text-3xl' : 'text-4xl'}`} role="img" aria-label="New record">
+          <span
+            className={`ml-2 ${compact ? 'text-3xl' : 'text-4xl'}`}
+            role="img"
+            aria-label="New record"
+          >
             🔥
           </span>
         )}

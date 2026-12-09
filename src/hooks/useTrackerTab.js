@@ -5,15 +5,18 @@ const TABS = ['morning', 'workout', 'work', 'custom', 'all']
 
 function loadTab() {
   try {
-    const saved = localStorage.getItem(TAB_KEY)
+    localStorage.removeItem(TAB_KEY) // older versions kept the tab for good
+    const saved = sessionStorage.getItem(TAB_KEY)
     return TABS.includes(saved) ? saved : 'morning'
   } catch {
     return 'morning'
   }
 }
 
-// The selected tracker tab, remembered per browser. It also themes the whole
-// page: <html data-tracker> swaps the accent colour (morning keeps the default gold).
+// The selected tracker tab, remembered only while the browser tab stays open:
+// a reload keeps it, but closing Rise and opening it again starts on Morning.
+// It also themes the whole page: <html data-tracker> swaps the accent colour
+// (morning keeps the default gold).
 // A tab that's been hidden (`enabled` = the shown trackers) falls back to the
 // first shown one; All is always there.
 export function useTrackerTab(enabled) {
@@ -25,7 +28,7 @@ export function useTrackerTab(enabled) {
     if (tab !== 'morning') root.dataset.tracker = tab
     else delete root.dataset.tracker
     try {
-      localStorage.setItem(TAB_KEY, tab)
+      sessionStorage.setItem(TAB_KEY, tab)
     } catch {
       // not remembering the tab is fine
     }

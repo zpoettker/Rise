@@ -1,4 +1,5 @@
 import { format, isWeekend, subMinutes } from 'date-fns'
+import { DEFAULT_CATEGORIES, readWorkCategories } from './categories'
 import { readCustom, readCustomLog } from './customConfig'
 
 export const MAX_NAME_LENGTH = 30
@@ -28,6 +29,8 @@ export const DEFAULT_SETTINGS = {
   // goal never changes how earlier days were graded. Sorted by `from`.
   workGoals: [{ from: '2000-01-01', minutes: 6 * 60 }],
   workWeekends: false,
+  // optional tags for work sessions (see categories.js)
+  workCategories: DEFAULT_CATEGORIES,
   // weight is stored in kg and shown in this unit; the goal is optional
   weightUnit: 'lb',
   weightGoalKg: null,
@@ -83,7 +86,8 @@ export function readWorkGoals(saved) {
       .sort((a, b) => (a.from < b.from ? -1 : 1))
     if (goals.length) return goals
   }
-  if (isGoalMinutes(saved?.workGoalMinutes)) return [{ from: '2000-01-01', minutes: saved.workGoalMinutes }]
+  if (isGoalMinutes(saved?.workGoalMinutes))
+    return [{ from: '2000-01-01', minutes: saved.workGoalMinutes }]
   return DEFAULT_SETTINGS.workGoals
 }
 
@@ -166,6 +170,9 @@ function parseSpans(list, what) {
     // workouts imported from elsewhere keep where they came from and their sets
     if (typeof item.source === 'string' && item.source !== 'manual') span.source = item.source
     if (item.details && typeof item.details === 'object') span.details = item.details
+    // work sessions can carry a category id (see categories.js)
+    if (typeof item.category === 'string' && item.category)
+      span.category = item.category.slice(0, 40)
     return span
   })
 }
@@ -202,7 +209,11 @@ export function parseBackup(text) {
 
   const entries = {}
   for (const [key, entry] of Object.entries(data.entries)) {
-    if (!DATE_KEY.test(key) || toDateKey(new Date(`${key}T12:00`)) !== key || !TIME.test(entry?.time)) {
+    if (
+      !DATE_KEY.test(key) ||
+      toDateKey(new Date(`${key}T12:00`)) !== key ||
+      !TIME.test(entry?.time)
+    ) {
       throw new Error(`The backup has an invalid day (${key}).`)
     }
     entries[key] = entry.edited ? { time: entry.time, edited: true } : { time: entry.time }
@@ -223,10 +234,15 @@ export function parseBackup(text) {
     settings.workoutWeeklyGoal = saved.workoutWeeklyGoal
   }
   settings.workGoals = readWorkGoals(saved)
+  settings.workCategories = readWorkCategories(saved)
   settings.custom = readCustom(saved)
   settings.enabledTrackers = readEnabledTrackers(saved)
   if (saved.weightUnit === 'lb' || saved.weightUnit === 'kg') settings.weightUnit = saved.weightUnit
-  if (typeof saved.weightGoalKg === 'number' && saved.weightGoalKg >= MIN_KG && saved.weightGoalKg <= MAX_KG) {
+  if (
+    typeof saved.weightGoalKg === 'number' &&
+    saved.weightGoalKg >= MIN_KG &&
+    saved.weightGoalKg <= MAX_KG
+  ) {
     settings.weightGoalKg = saved.weightGoalKg
   }
 

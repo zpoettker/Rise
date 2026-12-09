@@ -10,6 +10,7 @@ import {
   startOfDay,
   startOfWeek,
 } from 'date-fns'
+import { categoryColor, categoryOf } from './categories'
 import { dayOf, toDateKey } from './logins'
 import { firstDay, spanDay, spanMinutes, totalsByDay } from './spans'
 import { rangeStart, streaks } from './stats'
@@ -182,7 +183,8 @@ export function getWorkRecords(state, today = new Date(), now = Date.now()) {
   const todayKey = toDateKey(today)
   const totals = totalsByDay(state.workSessions, settings)
   const running = runningStretch(state, now)
-  const dayMinutes = (key) => (totals[key]?.minutes ?? 0) + (running?.day === key ? running.minutes : 0)
+  const dayMinutes = (key) =>
+    (totals[key]?.minutes ?? 0) + (running?.day === key ? running.minutes : 0)
 
   const todayMinutes = dayMinutes(todayKey)
   let best = { minutes: 0, date: null } // longest day before today
@@ -197,7 +199,8 @@ export function getWorkRecords(state, today = new Date(), now = Date.now()) {
     const minutes = spanMinutes(span)
     if (minutes > longestBlock.minutes) longestBlock = { minutes, date: spanDay(span, settings) }
   }
-  if (running && running.minutes > longestBlock.minutes) longestBlock = { ...running, date: running.day }
+  if (running && running.minutes > longestBlock.minutes)
+    longestBlock = { ...running, date: running.day }
 
   const weekStart = toDateKey(startOfWeek(today, { weekStartsOn: 1 }))
   let weekMinutes = running && running.day >= weekStart ? running.minutes : 0
@@ -210,17 +213,40 @@ export function getWorkRecords(state, today = new Date(), now = Date.now()) {
   return { todayMinutes, longestDay, newRecord, longestBlock, weekMinutes, totalMinutes }
 }
 
+// Time per category from `fromKey` to `toKey` (inclusive 'yyyy-MM-dd' days),
+// counting a running timer live: [{ id, name, color, minutes, share }] with
+// the biggest first and None (untagged) included when it has time. Archived
+// and deleted categories still count under their own name, or None.
+export function getCategoryBreakdown(state, fromKey, toKey, now = Date.now()) {
+  const { settings } = state
+  const byId = new Map()
+  const add = (id, minutes) => {
+    const category = categoryOf(settings, id)
+    const entry = byId.get(category.id) ?? { ...category, minutes: 0 }
+    entry.minutes += minutes
+    byId.set(category.id, entry)
+  }
+  for (const span of state.workSessions) {
+    const day = spanDay(span, settings)
+    if (day >= fromKey && day <= toKey) add(span.category, spanMinutes(span))
+  }
+  const running = runningStretch(state, now)
+  if (running && running.minutes > 0 && running.day >= fromKey && running.day <= toKey) {
+    add(state.timer.category, running.minutes)
+  }
+  const list = [...byId.values()].filter((c) => c.minutes > 0)
+  const total = list.reduce((sum, c) => sum + c.minutes, 0)
+  return {
+    total,
+    categories: list
+      .map((c) => ({ ...c, share: c.minutes / total }))
+      .sort((a, b) => b.minutes - a.minutes),
+  }
+}
+
 // Default hours the timeline shows; it widens to fit sessions outside them
 const TIMELINE_FROM = 6 * 60
 const TIMELINE_TO = 22 * 60
-
-// How a timeline block is shaded, by its length: 1 (under 30m) → 4 (2h+)
-export function blockLevel(minutes) {
-  if (minutes >= 120) return 4
-  if (minutes >= 60) return 3
-  if (minutes >= 30) return 2
-  return 1
-}
 
 // A Mon–Sun week (the one holding `weekOf`, this week by default) as a
 // timeline: each day's sessions as blocks in minutes
@@ -236,7 +262,14 @@ export function getWeekTimeline(state, today = new Date(), now = Date.now(), wee
 
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = toDateKey(addDays(monday, i))
-    return { date, blocks: [], minutes: 0, goal: goalOn(settings, date), today: date === todayKey, future: date > todayKey }
+    return {
+      date,
+      blocks: [],
+      minutes: 0,
+      goal: goalOn(settings, date),
+      today: date === todayKey,
+      future: date > todayKey,
+    }
   })
   const byDate = Object.fromEntries(days.map((d) => [d.date, d]))
 
@@ -245,14 +278,23 @@ export function getWeekTimeline(state, today = new Date(), now = Date.now(), wee
     if (!day) continue
     const start = minuteOf(parseISO(span.start), day.date)
     const minutes = spanMinutes(span)
-    day.blocks.push({ start, end: start + minutes, minutes, level: blockLevel(minutes) })
+    const color = categoryColor(settings, span.category)
+    day.blocks.push({
+      start,
+      end: start + minutes,
+      minutes,
+      category: span.category ?? null,
+      color,
+    })
   }
   const running = runningStretch(state, now)
   if (running && byDate[running.day]) {
     const day = byDate[running.day]
     const start = minuteOf(new Date(state.timer.startedAt), day.date)
     const { minutes } = running
-    day.blocks.push({ start, end: start + minutes, minutes, level: blockLevel(minutes), running: true })
+    const category = state.timer.category ?? null
+    const color = categoryColor(settings, category)
+    day.blocks.push({ start, end: start + minutes, minutes, category, color, running: true })
   }
 
   let from = TIMELINE_FROM
@@ -282,7 +324,13 @@ export function weekBlocks(state, weekStart) {
     const day = spanDay(span, state.settings)
     if (!days.includes(day)) continue
     const start = (parseISO(span.start) - parseISO(day)) / 60000
-    blocks.push({ id: span.id, day, start, end: start + spanMinutes(span) })
+    blocks.push({
+      id: span.id,
+      day,
+      start,
+      end: start + spanMinutes(span),
+      category: span.category ?? null,
+    })
   }
   return blocks.sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start)
 }
@@ -290,12 +338,19 @@ export function weekBlocks(state, weekStart) {
 // Replaces the week's sessions with `blocks` (edited, added or removed);
 // sessions outside the week are left alone.
 export function applyWeekBlocks(state, weekStart, blocks) {
-  const days = new Set(Array.from({ length: 7 }, (_, i) => toDateKey(addDays(parseISO(weekStart), i))))
+  const days = new Set(
+    Array.from({ length: 7 }, (_, i) => toDateKey(addDays(parseISO(weekStart), i))),
+  )
   const stamp = (day, minute) => format(addMinutes(parseISO(day), minute), "yyyy-MM-dd'T'HH:mm")
   const kept = state.workSessions.filter((s) => !days.has(spanDay(s, state.settings)))
   const edited = blocks
     .filter((b) => b.end > b.start)
-    .map((b) => ({ id: b.id, start: stamp(b.day, b.start), end: stamp(b.day, b.end) }))
+    .map((b) => ({
+      id: b.id,
+      start: stamp(b.day, b.start),
+      end: stamp(b.day, b.end),
+      ...(b.category ? { category: b.category } : {}),
+    }))
   return { ...state, workSessions: [...kept, ...edited] }
 }
 
