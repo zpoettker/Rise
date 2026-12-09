@@ -159,56 +159,62 @@ function CopyField({ label, value }) {
   )
 }
 
-// The steps to build the Shortcut and its automations on the iPhone
+// The steps to build the Shortcut and its automations on the iPhone. It sends
+// one text line per workout or weigh-in (simpler to build than lists of
+// dictionaries): see src/lib/ingest.js for the format.
 function ShortcutGuide() {
-  const step = 'pl-1'
   const code = 'rounded bg-white px-1 py-0.5 font-mono text-[11px] text-ink'
+  const b = 'font-bold text-ink'
   return (
     <div className="space-y-3 rounded-2xl border border-line bg-white/60 p-4 text-xs text-ink-soft">
       <p className="text-sm font-bold text-ink">On your iPhone, in the Shortcuts app</p>
       <ol className="list-decimal space-y-2 pl-5">
-        <li className={step}>
-          New shortcut named <b className="text-ink">Rise Sync</b>.
+        <li>
+          Tap <b className={b}>+</b> and name the shortcut <b className={b}>Rise Sync</b>.
         </li>
-        <li className={step}>
-          <b className="text-ink">Find Health Samples</b>: type <i>Workouts</i>, Start Date{' '}
-          <i>is in the last 3 days</i>. Then <b className="text-ink">Repeat with Each</b> sample:
-          make a <b className="text-ink">Dictionary</b> with <span className={code}>start</span> and{' '}
-          <span className={code}>end</span> (the sample&apos;s Start and End Date, through{' '}
-          <b className="text-ink">Format Date</b> set to <i>ISO 8601</i>) and{' '}
-          <span className={code}>name</span> (its workout type), and{' '}
-          <b className="text-ink">Add to Variable</b> <span className={code}>Workouts</span>.
+        <li>
+          Add <b className={b}>Find Health Samples</b>: type <i>Workouts</i>, filter{' '}
+          <i>Start Date is in the last 3 days</i>.
         </li>
-        <li className={step}>
-          <b className="text-ink">Find Health Samples</b>: type <i>Weight</i>, last 3 days. Repeat
-          with each: a Dictionary with <span className={code}>at</span> (Start Date, ISO 8601) and{' '}
-          <span className={code}>lb</span> (its value; use <span className={code}>kg</span> if your
-          Health app shows kg); Add to Variable <span className={code}>Weights</span>.
+        <li>
+          Add <b className={b}>Repeat with Each</b> (it repeats over those samples). Inside it add a{' '}
+          <b className={b}>Text</b> action that reads{' '}
+          <span className={code}>workout,[Start Date],[End Date],[Type]</span>: insert{' '}
+          <i>Repeat Item</i> three times, tap each to pick Start Date, End Date and Workout Type,
+          and set both dates&apos; format to <i>ISO 8601</i> with the time included.
         </li>
-        <li className={step}>
-          <b className="text-ink">Get Contents of URL</b>: the <i>Send to</i> address above, Method{' '}
-          <i>POST</i>, Header <span className={code}>Authorization</span> ={' '}
-          <span className={code}>Bearer </span> followed by your token, Request Body <i>JSON</i>{' '}
-          with <span className={code}>workouts</span> = Workouts and{' '}
-          <span className={code}>weights</span> = Weights.
+        <li>
+          Add another <b className={b}>Find Health Samples</b>: type <i>Weight</i>, last 3 days,
+          then <b className={b}>Repeat with Each</b> with a Text action reading{' '}
+          <span className={code}>weight,[Start Date],[Value],[Unit]</span> (date in ISO 8601 again).
         </li>
-        <li className={step}>
-          Optional: <b className="text-ink">Show Notification</b> with the result, to see it working
-          at first.
+        <li>
+          After both repeats, add a <b className={b}>Text</b> action with the two{' '}
+          <i>Repeat Results</i> on separate lines.
+        </li>
+        <li>
+          Add <b className={b}>Get Contents of URL</b>: the <i>Send to</i> address above. Tap the
+          arrow for more: Method <i>POST</i>; add a Header{' '}
+          <span className={code}>Authorization</span> with the value{' '}
+          <span className={code}>Bearer </span> followed by your token; Request Body <i>JSON</i>{' '}
+          with one field <span className={code}>lines</span> (Text) set to that last Text.
+        </li>
+        <li>
+          Optional: <b className={b}>Show Notification</b> with the <i>Contents of URL</i>, to see
+          what was added while you try it out.
         </li>
       </ol>
       <p className="text-sm font-bold text-ink">Then make it automatic (Automation tab)</p>
       <ul className="list-disc space-y-1 pl-5">
         <li>
-          <b className="text-ink">App → Strong → Is Closed</b> → Run Immediately → Rise Sync
+          <b className={b}>App → Strong → Is Closed</b> → Run Immediately → Rise Sync
         </li>
         <li>
-          <b className="text-ink">App → your scale&apos;s app → Is Closed</b> → Run Immediately →
-          Rise Sync
+          <b className={b}>App → your scale&apos;s app → Is Closed</b> → Run Immediately → Rise Sync
         </li>
         <li>
-          <b className="text-ink">Time of Day</b> (e.g. 9 PM, daily) → Run Immediately → Rise Sync,
-          as a backup
+          <b className={b}>Time of Day</b> (e.g. 9 PM, daily) → Run Immediately → Rise Sync, as a
+          backup
         </li>
       </ul>
       <p>

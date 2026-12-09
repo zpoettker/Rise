@@ -7,6 +7,11 @@
 //     "workouts": [{ "start": "2026-11-28T18:00:00-06:00", "end": "…", "name": "Strength" }],
 //     "weights":  [{ "at": "2026-11-28T07:31:00-06:00", "lb": 174.6 }]   // or "kg"
 //   }
+// or, easier to build in Shortcuts, plain text lines in one JSON field:
+//   { "lines": "workout,2026-11-28T18:00:00-06:00,2026-11-28T19:02:00-06:00,Strength
+//               weight,2026-11-28T07:31:00-06:00,174.6,lb" }
+// (workout,start,end,name — the name may contain commas; weight,at,value,unit
+// with unit lb or kg, lb when left out)
 // Times should be the phone's local time (ISO 8601 from Shortcuts' Format
 // Date). Rise keeps local wall-clock times, so the date and time are taken as
 // written and any offset is ignored.
@@ -49,9 +54,10 @@ export function checkPayload(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new Error('Send a JSON object with "workouts" and/or "weights".')
   }
-  const workoutsIn = body.workouts ?? []
-  const weightsIn = body.weights ?? []
-  if (!Array.isArray(workoutsIn) || !Array.isArray(weightsIn)) {
+  const fromLines = typeof body.lines === 'string' ? parseLines(body.lines) : null
+  const workoutsIn = [...(body.workouts ?? []), ...(fromLines?.workouts ?? [])]
+  const weightsIn = [...(body.weights ?? []), ...(fromLines?.weights ?? [])]
+  if (!Array.isArray(body.workouts ?? []) || !Array.isArray(body.weights ?? [])) {
     throw new Error('"workouts" and "weights" must be lists.')
   }
   if (workoutsIn.length > MAX_ITEMS || weightsIn.length > MAX_ITEMS) {
@@ -87,6 +93,31 @@ export function checkPayload(body) {
     weights.push({ at, kg: Math.round(kg * 100) / 100 })
   }
   return { workouts, weights, rejected }
+}
+
+// The text-lines format as { workouts, weights } in the JSON shape (lines that
+// aren't a workout or weight are left for the checks to reject)
+export function parseLines(text) {
+  const workouts = []
+  const weights = []
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    const pieces = line.split(',')
+    const [kind, ...cells] = pieces.map((c) => c.trim())
+    if (/^workout$/i.test(kind)) {
+      const [start, end] = cells
+      // the name is everything after the end time, commas and all
+      workouts.push({ start, end, name: pieces.slice(3).join(',').trim() })
+    } else if (/^weight$/i.test(kind)) {
+      const [at, value, unit] = cells
+      const number = Number(String(value ?? '').replace(/[^\d.]/g, ''))
+      weights.push(/kg/i.test(unit ?? value ?? '') ? { at, kg: number } : { at, lb: number })
+    } else {
+      workouts.push({}) // counted as rejected
+    }
+  }
+  return { workouts, weights }
 }
 
 // The time window to load existing rows for (so de-duplicating doesn't need

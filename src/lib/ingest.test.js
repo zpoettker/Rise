@@ -49,6 +49,36 @@ describe('checkPayload', () => {
   })
 })
 
+describe('text lines (the Shortcut format)', () => {
+  it('reads workouts and weigh-ins from lines, units and names included', () => {
+    const checked = checkPayload({
+      lines: [
+        'workout,2026-12-08T18:00:00-06:00,2026-12-08T19:05:00-06:00,Traditional Strength Training',
+        'weight,2026-12-08T07:31:00-06:00,174.6,lb',
+        'weight,2026-12-07T07:30:00-06:00,80.1,kg',
+        '',
+        'workout,2026-12-07T18:00:00-06:00,2026-12-07T18:45:00-06:00,Run, easy',
+        'something else',
+      ].join('\n'),
+    })
+    expect(checked.workouts).toEqual([
+      { start: '2026-12-08T18:00', end: '2026-12-08T19:05', name: 'Traditional Strength Training' },
+      { start: '2026-12-07T18:00', end: '2026-12-07T18:45', name: 'Run, easy' },
+    ])
+    expect(checked.weights).toEqual([
+      { at: '2026-12-08T07:31', kg: 79.2 },
+      { at: '2026-12-07T07:30', kg: 80.1 },
+    ])
+    expect(checked.rejected).toBe(1)
+  })
+
+  it('treats a weight with no unit as lb', () => {
+    expect(checkPayload({ lines: 'weight,2026-12-08T07:31,174.6' }).weights).toEqual([
+      { at: '2026-12-08T07:31', kg: 79.2 },
+    ])
+  })
+})
+
 describe('planIngest', () => {
   const checked = checkPayload({
     workouts: [
