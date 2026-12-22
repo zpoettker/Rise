@@ -14,6 +14,7 @@ import { WeighInDialog, WeightGoalDialog } from './components/WeightDialogs'
 import { YearHeatmap } from './components/charts/YearHeatmap'
 import { EditLoginDialog } from './components/EditLoginDialog'
 import { AllSettingsDialog } from './components/AllSettingsDialog'
+import { CountDayDialog } from './components/CountDayDialog'
 import { CustomSettingsDialog } from './components/CustomSettingsDialog'
 import { ProfileMenu } from './components/ProfileMenu'
 import { CustomTheme } from './components/ui/CustomTheme'
@@ -55,7 +56,13 @@ import { deleteWeight, saveWeight } from './lib/weights'
 import { allHeading, getAllToday } from './lib/all'
 import { setDayWorkouts } from './lib/workouts'
 import { getTrackers } from './lib/trackers'
-import { toggleCustomDay, toggleCustomSlip } from './lib/custom'
+import {
+  addCustomCount,
+  customCount,
+  setCustomCount,
+  toggleCustomDay,
+  toggleCustomSlip,
+} from './lib/custom'
 
 const TAB_OPTIONS = [
   { value: 'morning', label: 'Morning', icon: SunIcon },
@@ -113,6 +120,7 @@ function App({ session }) {
   const [editingWorkouts, setEditingWorkouts] = useState(null)
   // the custom tab's setup popup: null, 'new' or 'edit'
   const [customDialog, setCustomDialog] = useState(null)
+  const [countingDate, setCountingDate] = useState(null) // a counting tab's calendar day
   // null, 'goal', or { weight } (weight null = adding a new weigh-in)
   const [weightDialog, setWeightDialog] = useState(null)
   const today = dayOf(new Date(), state.settings)
@@ -253,7 +261,14 @@ function App({ session }) {
           />
           {/* the custom tab's check-off sits beside the tabs, so the header
               keeps the same height as every other tab */}
-          {tab === 'custom' && (
+          {tab === 'custom' && tracker.count && (
+            <CountButtons
+              count={summary.todayCount}
+              done={summary.doneToday}
+              onAdd={(delta) => setState((s) => addCustomCount(s, todayKey, delta))}
+            />
+          )}
+          {tab === 'custom' && !tracker.count && (
             <CheckOffButton
               done={summary.doneToday}
               habit={tracker.habit}
@@ -293,7 +308,9 @@ function App({ session }) {
                   morning: setEditingDate,
                   workout: setEditingWorkouts,
                   work: setEditingWeek,
-                  custom: (date) => setState((s) => toggleToday(s, date)),
+                  custom: tracker.count
+                    ? setCountingDate
+                    : (date) => setState((s) => toggleToday(s, date)),
                 }[tab]
               }
             />
@@ -347,6 +364,20 @@ function App({ session }) {
         </div>
       )}
 
+      {countingDate && state.settings.custom && (
+        <CountDayDialog
+          key={countingDate}
+          date={countingDate}
+          count={customCount(state, countingDate)}
+          goal={state.settings.custom.perDay}
+          name={state.settings.custom.name}
+          onClose={() => setCountingDate(null)}
+          onSave={(n) => {
+            setState((s) => setCustomCount(s, countingDate, n))
+            setCountingDate(null)
+          }}
+        />
+      )}
       {editingDate && (
         <EditLoginDialog
           key={editingDate}
@@ -452,7 +483,9 @@ function App({ session }) {
           custom={customDialog === 'new' ? null : state.settings.custom}
           todayKey={todayKey}
           daysLogged={
-            Object.keys(state.customLog ?? {}).length + Object.keys(state.customSlips ?? {}).length
+            Object.keys(state.customLog ?? {}).length +
+            Object.keys(state.customSlips ?? {}).length +
+            Object.keys(state.customCounts ?? {}).length
           }
           onClose={() => {
             setCustomDialog(null)
@@ -473,6 +506,7 @@ function App({ session }) {
               }),
               customLog: {},
               customSlips: {},
+              customCounts: {},
             }))
             setCustomDialog(null)
             setSettingsOpen(false)
@@ -797,6 +831,44 @@ function CheckOffButton({ done, habit, onClick }) {
       {label}
       {undo && <span className="font-semibold text-accent-600">· undo</span>}
     </button>
+  )
+}
+
+// A counting custom tab's tally for today, beside the tabs: − / count / +.
+// The + is the strong button until today's goal is met.
+function CountButtons({ count, done, onAdd }) {
+  const step =
+    'grid size-[42px] place-items-center rounded-full text-xl font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 disabled:opacity-30'
+  return (
+    <div className="inline-flex items-center gap-1.5" role="group" aria-label="Today's count">
+      <button
+        type="button"
+        aria-label="One less"
+        disabled={count === 0}
+        onClick={() => onAdd(-1)}
+        className={`${step} border border-line bg-white/60 text-ink-soft hover:border-accent-300 hover:text-ink`}
+      >
+        −
+      </button>
+      <span
+        aria-live="polite"
+        className="min-w-16 px-1 text-center text-sm font-bold whitespace-nowrap text-ink tabular-nums"
+      >
+        <span className="font-display text-xl text-accent-700">{count}</span> today
+      </span>
+      <button
+        type="button"
+        aria-label="One more"
+        onClick={() => onAdd(1)}
+        className={`${step} ${
+          done
+            ? 'bg-accent-100 text-accent-700 hover:bg-accent-200'
+            : 'bg-gradient-to-b from-accent-400 to-accent-500 text-white shadow-soft hover:from-accent-500 hover:to-accent-600'
+        }`}
+      >
+        +
+      </button>
+    </div>
   )
 }
 

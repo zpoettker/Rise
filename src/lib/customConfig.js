@@ -1,9 +1,12 @@
-// One extra tracker you set up yourself: a name, an icon, a colour and a goal,
-// either every day or a number of days a week; you check days off by hand.
+// One extra tracker you set up yourself: a name, an icon, a colour and a goal:
+// every day, a number of days a week, breaking a habit, or a count (tally
+// several a day, with a daily goal); you log days by hand.
 // Kept free of imports so saving and backups can use it (see custom.js for
 // the days and stats). Settings: `settings.custom`, null until it's added.
 
 export const MAX_CUSTOM_NAME = 20
+export const MAX_PER_DAY = 99 // highest daily goal for a count
+export const MAX_DAY_COUNT = 9999 // highest count on one day
 export const CUSTOM_ICON_IDS = ['star', 'book', 'heart', 'drop', 'leaf', 'music', 'pencil', 'moon']
 
 // 8 colours, none of them the gold / blue / green of the built-in trackers.
@@ -131,14 +134,16 @@ export const CUSTOM_COLORS = {
   },
 }
 
-// goal: 'daily' (check it off every day), 'weekly' (`perWeek` days a week) or
-// 'quit' (break a habit: every day since `since` is a win unless you mark a slip)
+// goal: 'daily' (check it off every day), 'weekly' (`perWeek` days a week),
+// 'quit' (break a habit: every day since `since` is a win unless you mark a
+// slip) or 'count' (count up each day; a day is on goal at `perDay` or more)
 export const DEFAULT_CUSTOM = {
   name: '',
   icon: 'star',
   color: 'violet',
   goal: 'daily',
   perWeek: 3,
+  perDay: 1,
   since: null,
 }
 
@@ -148,12 +153,14 @@ export function readCustom(saved) {
   const c = saved?.custom
   if (!c || typeof c.name !== 'string' || !c.name.trim()) return null
   const perWeek = Number.isInteger(c.perWeek) && c.perWeek >= 1 && c.perWeek <= 7
+  const perDay = Number.isInteger(c.perDay) && c.perDay >= 1 && c.perDay <= MAX_PER_DAY
   return {
     name: c.name.trim().slice(0, MAX_CUSTOM_NAME),
     icon: CUSTOM_ICON_IDS.includes(c.icon) ? c.icon : DEFAULT_CUSTOM.icon,
     color: CUSTOM_COLORS[c.color] ? c.color : DEFAULT_CUSTOM.color,
-    goal: ['weekly', 'quit'].includes(c.goal) ? c.goal : 'daily',
+    goal: ['weekly', 'quit', 'count'].includes(c.goal) ? c.goal : 'daily',
     perWeek: perWeek ? c.perWeek : DEFAULT_CUSTOM.perWeek,
+    perDay: perDay ? c.perDay : DEFAULT_CUSTOM.perDay,
     since: /^\d{4}-\d{2}-\d{2}$/.test(c.since) ? c.since : null,
   }
 }
@@ -165,5 +172,18 @@ export function readCustomLog(log) {
     Object.keys(log)
       .filter((key) => /^\d{4}-\d{2}-\d{2}$/.test(key) && log[key] === true)
       .map((key) => [key, true]),
+  )
+}
+
+// Valid daily counts from a save or backup: { 'yyyy-MM-dd': whole number ≥ 1 }
+export function readCustomCounts(counts) {
+  if (!counts || typeof counts !== 'object') return {}
+  return Object.fromEntries(
+    Object.entries(counts)
+      .filter(
+        ([key, n]) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(key) && Number.isInteger(n) && n >= 1 && n <= MAX_DAY_COUNT,
+      )
+      .map(([key, n]) => [key, n]),
   )
 }

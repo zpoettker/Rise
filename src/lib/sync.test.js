@@ -14,6 +14,7 @@ function sample() {
   state.weights = [{ id: 'k1', at: '2026-11-24T07:00', kg: 82.6896 }]
   state.customLog = { '2026-11-23': true }
   state.customSlips = { '2026-11-22': true }
+  state.customCounts = { '2026-11-21': 4 }
   state.timer = { mode: 'stopwatch', startedAt: 123, elapsedBefore: 0 }
   return state
 }
@@ -24,8 +25,9 @@ describe('rows', () => {
     const rows = toRows(state)
     expect(rows.wake_logs).toEqual([{ date: '2026-11-24', time: '08:10', edited: true }])
     expect(rows.custom_days).toEqual([
-      { date: '2026-11-23', kind: 'done' },
-      { date: '2026-11-22', kind: 'slip' },
+      { date: '2026-11-23', kind: 'done', count: null },
+      { date: '2026-11-22', kind: 'slip', count: null },
+      { date: '2026-11-21', kind: 'count', count: 4 },
     ])
     const back = fromRows(rows)
     expect(back.entries).toEqual(state.entries)
@@ -34,6 +36,7 @@ describe('rows', () => {
     expect(back.weights).toEqual(state.weights)
     expect(back.customLog).toEqual(state.customLog)
     expect(back.customSlips).toEqual(state.customSlips)
+    expect(back.customCounts).toEqual(state.customCounts)
     expect(back.settings.name).toBe('Zach')
     expect(back.settings.workCategories).toEqual(state.settings.workCategories)
     expect(rows.work_sessions.map((r) => r.category)).toEqual([null, 'coding'])
@@ -106,7 +109,9 @@ describe('diffRows', () => {
       { date: '2026-11-24', time: '07:55', edited: true },
     ])
     expect(diff.tables.work_sessions.remove.map((r) => r.id)).toEqual(['s1', 's2'])
-    expect(diff.tables.custom_days.remove).toEqual([{ date: '2026-11-22', kind: 'slip' }])
+    expect(diff.tables.custom_days.remove).toEqual([
+      { date: '2026-11-22', kind: 'slip', count: null },
+    ])
   })
 
   it('notices settings and timer changes', () => {

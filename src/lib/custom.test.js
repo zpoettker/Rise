@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addCustomCount,
+  countLevel,
   getCustomDays,
   getCustomStats,
   getCustomWeeks,
@@ -7,7 +9,7 @@ import {
   toggleCustomDay,
   toggleCustomSlip,
 } from './custom'
-import { readCustom, readCustomLog } from './customConfig'
+import { readCustom, readCustomCounts, readCustomLog } from './customConfig'
 import { createBackup, createInitialState, parseBackup, readEnabledTrackers } from './logins'
 
 // Nov 2026: Mon 9 … Sun 15, Mon 16 … Sun 22
@@ -21,6 +23,7 @@ function withCustom(custom, days) {
     color: 'violet',
     goal: 'daily',
     perWeek: 3,
+    perDay: 1,
     since: null,
     ...custom,
   }
@@ -84,7 +87,13 @@ describe('custom tracker: break a habit', () => {
 
   it('counts the streak since the last slip, today included', () => {
     const stats = getCustomStats(habit(), 'all', at(20))
-    expect(stats).toMatchObject({ currentStreak: 3, bestStreak: 3, hits: 6, misses: 1, totalDays: 6 })
+    expect(stats).toMatchObject({
+      currentStreak: 3,
+      bestStreak: 3,
+      hits: 6,
+      misses: 1,
+      totalDays: 6,
+    })
   })
 
   it('marks and clears a slip, and today counts as done unless slipped', () => {
@@ -123,6 +132,7 @@ describe('setup and saving', () => {
       color: 'violet',
       goal: 'daily',
       perWeek: 3,
+      perDay: 1,
       since: null,
     })
     expect(readCustomLog({ '2026-11-01': true, bad: true, '2026-11-02': 'yes' })).toEqual({
@@ -147,5 +157,59 @@ describe('setup and saving', () => {
     expect(restored.settings.custom).toEqual(state.settings.custom)
     expect(restored.settings.enabledTrackers).toEqual(['morning', 'custom'])
     expect(restored.customLog).toEqual(state.customLog)
+  })
+})
+
+describe('count goal', () => {
+  const counting = (perDay, counts) => {
+    const state = withCustom({ goal: 'count', perDay }, [])
+    state.customCounts = Object.fromEntries(
+      Object.entries(counts).map(([d, n]) => [`2026-11-${String(d).padStart(2, '0')}`, n]),
+    )
+    return state
+  }
+
+  it('counts up and down, clearing a day at zero', () => {
+    let state = counting(1, {})
+    state = addCustomCount(addCustomCount(state, '2026-11-16', 1), '2026-11-16', 1)
+    expect(state.customCounts).toEqual({ '2026-11-16': 2 })
+    state = addCustomCount(addCustomCount(state, '2026-11-16', -1), '2026-11-16', -5)
+    expect(state.customCounts).toEqual({})
+  })
+
+  it('grades days against the daily goal, shaded by the count', () => {
+    const state = counting(4, { 16: 4, 17: 1, 19: 8 })
+    const days = getCustomDays(state, at(16), at(20))
+    expect(days.map((d) => [d.date.slice(8), d.status, d.level])).toEqual([
+      ['16', 'hit', 3],
+      ['17', 'partial', 1],
+      ['18', 'missed', undefined],
+      ['19', 'hit', 5],
+      ['20', 'pending', undefined],
+    ])
+    expect(isCustomDoneToday(state, '2026-11-19')).toBe(true)
+    expect(isCustomDoneToday(state, '2026-11-17')).toBe(false)
+  })
+
+  it('totals everything counted, with streaks of days on goal', () => {
+    const stats = getCustomStats(counting(1, { 16: 3, 17: 2, 18: 1 }), 'all', at(18))
+    expect(stats).toMatchObject({ totalCount: 6, todayCount: 1, totalDays: 3, currentStreak: 3 })
+  })
+
+  it('shades by how far past the goal', () => {
+    expect([1, 2, 3, 4, 6, 8].map((n) => countLevel(n, 4))).toEqual([1, 2, 2, 3, 4, 5])
+    expect([1, 2].map((n) => countLevel(n, 1))).toEqual([3, 5])
+  })
+
+  it('reads only whole positive counts, and keeps them through a backup', () => {
+    expect(
+      readCustomCounts({ '2026-11-16': 3, '2026-11-17': 0, '2026-11-18': 1.5, bad: 2 }),
+    ).toEqual({
+      '2026-11-16': 3,
+    })
+    const state = counting(5, { 16: 7 })
+    const back = parseBackup(JSON.stringify(createBackup(state)))
+    expect(back.customCounts).toEqual({ '2026-11-16': 7 })
+    expect(back.settings.custom).toMatchObject({ goal: 'count', perDay: 5 })
   })
 })

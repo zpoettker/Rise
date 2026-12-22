@@ -12,7 +12,7 @@ const COLUMNS = {
   workouts: 'id, started_at, ended_at, source, external_id, details',
   work_sessions: 'id, started_at, ended_at, category',
   weights: 'id, at, kg',
-  custom_days: 'date, kind',
+  custom_days: 'date, kind, count',
 }
 
 async function selectAll(table, userId) {
@@ -76,7 +76,7 @@ export async function pushChanges(userId, diff, rows) {
     }
     if (!remove.length) continue
     if (table === 'custom_days') {
-      for (const kind of ['done', 'slip']) {
+      for (const kind of ['done', 'slip', 'count']) {
         const dates = remove.filter((r) => r.kind === kind).map((r) => r.date)
         for (const part of chunks(dates)) {
           jobs.push(

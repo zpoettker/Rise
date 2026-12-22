@@ -24,7 +24,8 @@ const enabledOf = (state) => state.settings.enabledTrackers ?? TRACKER_IDS
 // Today for each tracker: whether it counts today (`applies`), whether it's
 // done, a 0–1 `progress` for its ring, and the words for its row.
 //   morning: logged on by the target (+ grace)
-//   workout: worked out today, or the week's goal is already met (ring = week)
+//   workout: worked out today, or the week's goal is already met (ring full
+//     once done, empty otherwise; the week's count is in the words)
 //   work: today's hours reached the goal (ring = hours / goal, live timer included)
 export function getAllToday(state, today = new Date(), now = Date.now()) {
   const { settings } = state
@@ -57,7 +58,7 @@ export function getAllToday(state, today = new Date(), now = Date.now()) {
     label: 'Workout',
     applies: true,
     done: workedToday || weekMet,
-    progress: Math.min(1, week.workoutDays / week.goal),
+    progress: workedToday || weekMet ? 1 : 0,
     value: `${week.workoutDays} / ${week.goal}`,
     detail: workedToday
       ? 'this week · worked out today'
@@ -87,32 +88,46 @@ export function getAllToday(state, today = new Date(), now = Date.now()) {
     const habit = custom.goal === 'quit'
     const streak = habit ? getCustomStats(state, '7d', today).currentStreak : 0
     const thisWeek = weekly ? getCustomStats(state, '7d', today).thisWeek : 0
-    items.push({
-      id: 'custom',
-      label: custom.name,
-      applies: true,
-      // like workouts, a weekly goal that's already met counts as done
-      done: doneToday || (weekly && thisWeek >= custom.perWeek),
-      progress: weekly ? Math.min(1, thisWeek / custom.perWeek) : doneToday ? 1 : 0,
-      value: habit
-        ? doneToday
-          ? `${streak} ${streak === 1 ? 'day' : 'days'}`
-          : 'Slipped'
-        : weekly
-          ? `${thisWeek} / ${custom.perWeek}`
-          : doneToday
-            ? 'Done'
-            : 'Not yet',
-      detail: habit
-        ? doneToday
-          ? 'on track'
-          : 'tomorrow is a fresh start'
-        : weekly
+    if (custom.goal === 'count') {
+      // a count: the ring fills toward the daily goal
+      const count = state.customCounts?.[key] ?? 0
+      const goal = custom.perDay
+      items.push({
+        id: 'custom',
+        label: custom.name,
+        applies: true,
+        done: doneToday,
+        progress: Math.min(1, count / goal),
+        value: goal > 1 ? `${count} / ${goal}` : String(count),
+        detail: count ? 'counted today' : 'none yet today',
+      })
+    } else
+      items.push({
+        id: 'custom',
+        label: custom.name,
+        applies: true,
+        // like workouts, a weekly goal that's already met counts as done
+        done: doneToday || (weekly && thisWeek >= custom.perWeek),
+        progress: weekly ? Math.min(1, thisWeek / custom.perWeek) : doneToday ? 1 : 0,
+        value: habit
           ? doneToday
-            ? 'this week · done today'
-            : 'days this week'
-          : 'every day',
-    })
+            ? `${streak} ${streak === 1 ? 'day' : 'days'}`
+            : 'Slipped'
+          : weekly
+            ? `${thisWeek} / ${custom.perWeek}`
+            : doneToday
+              ? 'Done'
+              : 'Not yet',
+        detail: habit
+          ? doneToday
+            ? 'on track'
+            : 'tomorrow is a fresh start'
+          : weekly
+            ? doneToday
+              ? 'this week · done today'
+              : 'days this week'
+            : 'every day',
+      })
   }
   const enabled = enabledOf(state)
   const shown = items.filter((i) => enabled.includes(i.id))
@@ -198,7 +213,12 @@ export function getAllRates(state, range, today = new Date()) {
   const custom = state.settings.custom
   if (custom) {
     const stats = getCustomStats(state, range, today)
-    const period = custom.goal === 'weekly' ? 'weeks on goal' : 'days done'
+    const period =
+      custom.goal === 'weekly'
+        ? 'weeks on goal'
+        : custom.goal === 'count'
+          ? 'days on goal'
+          : 'days done'
     rates.push({
       id: 'custom',
       label: custom.name,

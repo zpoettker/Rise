@@ -10,7 +10,7 @@ import { createInitialState, parseBackup } from './logins'
 //   workouts       { id, started_at, ended_at, source, external_id, details }  key: id
 //   work_sessions  { id, started_at, ended_at, category }  key: id
 //   weights        { id, at, kg }                   key: id
-//   custom_days    { date, kind: 'done' | 'slip' }  key: date + kind
+//   custom_days    { date, kind: 'done' | 'slip' | 'count', count }  key: date + kind
 
 export const TABLES = ['wake_logs', 'workouts', 'work_sessions', 'weights', 'custom_days']
 
@@ -54,8 +54,14 @@ export function toRows(state) {
       })),
     weights: state.weights.map((w) => ({ id: w.id, at: w.at, kg: w.kg })),
     custom_days: [
-      ...Object.keys(state.customLog ?? {}).map((date) => ({ date, kind: 'done' })),
-      ...Object.keys(state.customSlips ?? {}).map((date) => ({ date, kind: 'slip' })),
+      // every row has `count` so a batch upsert sends the same columns
+      ...Object.keys(state.customLog ?? {}).map((date) => ({ date, kind: 'done', count: null })),
+      ...Object.keys(state.customSlips ?? {}).map((date) => ({ date, kind: 'slip', count: null })),
+      ...Object.entries(state.customCounts ?? {}).map(([date, count]) => ({
+        date,
+        kind: 'count',
+        count,
+      })),
     ],
   }
 }
@@ -94,6 +100,9 @@ export function fromRows(rows) {
     customSlips: Object.fromEntries(
       rows.custom_days.filter((r) => r.kind === 'slip').map((r) => [r.date, true]),
     ),
+    customCounts: Object.fromEntries(
+      rows.custom_days.filter((r) => r.kind === 'count').map((r) => [r.date, Number(r.count)]),
+    ),
   }
   return { ...parseBackup(JSON.stringify(backup)), timer: rows.profile?.timer ?? null }
 }
@@ -113,6 +122,7 @@ export function hasData(state) {
     state.workSessions.length > 0 ||
     state.weights.length > 0 ||
     Object.keys(state.customLog ?? {}).length > 0 ||
+    Object.keys(state.customCounts ?? {}).length > 0 ||
     JSON.stringify(state.settings) !== JSON.stringify(empty.settings)
   )
 }

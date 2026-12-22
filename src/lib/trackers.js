@@ -148,7 +148,8 @@ const workout = {
     // the week's progress has its own card, so the line is about the latest workout
     let line
     if (!workoutStart(state)) line = 'No workouts yet'
-    else if (todayDay?.status === 'hit') line = `Worked out today · ${formatDuration(todayDay.minutes)}`
+    else if (todayDay?.status === 'hit')
+      line = `Worked out today · ${formatDuration(todayDay.minutes)}`
     else line = `Last workout ${lastWorkoutLabel(state, today)}`
     const week = getWorkoutWeek(state, today)
     return {
@@ -238,7 +239,8 @@ const work = {
     else if (worked >= goalMinutes) line = `${formatDuration(worked)} today · goal reached`
     else line = `${formatDuration(worked)} today · goal ${goal}`
     const { longestDay, longestBlock } = records
-    const dayLabel = (key) => (key === toDateKey(today) ? 'Today' : format(parseISO(key), 'MMM d, yyyy'))
+    const dayLabel = (key) =>
+      key === toDateKey(today) ? 'Today' : format(parseISO(key), 'MMM d, yyyy')
     return {
       line,
       highlight: worked >= goalMinutes ? 'goal reached' : null,
@@ -246,7 +248,12 @@ const work = {
       streak: { current: stats.currentStreak, best: stats.bestStreak },
       streakCard: false,
       cards: [
-        { label: "Today's work", value: formatDuration(worked), sub: `of ${goal} goal`, accent: true },
+        {
+          label: "Today's work",
+          value: formatDuration(worked),
+          sub: `of ${goal} goal`,
+          accent: true,
+        },
         { label: 'Current goal', value: goal, sub: goalSince(state.settings, today) },
         {
           label: 'Longest day',
@@ -258,7 +265,12 @@ const work = {
       castle: getCastleProgress(state, today, now),
       // the "More stats" card lower on the tab
       extra: [
-        { label: 'Current streak', value: stats.currentStreak, unit: 'day', sub: 'in a row on goal' },
+        {
+          label: 'Current streak',
+          value: stats.currentStreak,
+          unit: 'day',
+          sub: 'in a row on goal',
+        },
         { label: 'Best streak', value: stats.bestStreak, unit: 'day' },
         {
           label: 'Longest block',
@@ -291,6 +303,7 @@ const work = {
 // or clear it) and a hit-rate ring. Every day, or a number of days a week.
 function customTracker(custom) {
   if (custom.goal === 'quit') return habitTracker(custom)
+  if (custom.goal === 'count') return countTracker(custom)
   const weekly = custom.goal === 'weekly'
   const period = weekly ? 'week' : 'day'
   return {
@@ -333,14 +346,21 @@ function customTracker(custom) {
       const stats = getCustomStats(state, range, today)
       const doneToday = isCustomDoneToday(state, toDateKey(today))
       let line
-      if (doneToday) line = weekly ? `Done today · ${stats.thisWeek} of ${custom.perWeek} this week` : 'Done today'
+      if (doneToday)
+        line = weekly
+          ? `Done today · ${stats.thisWeek} of ${custom.perWeek} this week`
+          : 'Done today'
       else if (weekly) line = `${stats.thisWeek} of ${custom.perWeek} this week`
       else line = 'Not done yet today'
       return {
         line,
         highlight: doneToday ? 'Done today' : null,
         doneToday,
-        streak: { current: stats.currentStreak, best: stats.bestStreak, unit: weekly ? 'week' : null },
+        streak: {
+          current: stats.currentStreak,
+          best: stats.bestStreak,
+          unit: weekly ? 'week' : null,
+        },
         cards: [
           { label: 'Best streak', value: stats.bestStreak, unit: weekly ? 'week' : null },
           weekly
@@ -411,6 +431,79 @@ function habitTracker(custom) {
           counts: [
             { kind: 'hit', value: stats.hits, label: 'on track' },
             { kind: 'miss', value: stats.misses, label: 'slipped' },
+          ],
+        },
+      }
+    },
+  }
+}
+
+// A custom tracker that counts: tap + each time, any number a day; a day is on
+// goal at `perDay` or more (just doing it at all with the default goal of 1).
+// Shaded by the count like Work is by hours; the top-right card is the total.
+// A calendar day opens a popup to set that day's count.
+function countTracker(custom) {
+  const goal = custom.perDay
+  const days = (n) => (n === 1 ? 'day' : 'days')
+  return {
+    id: 'custom',
+    label: custom.name,
+    count: true,
+    editLabel: 'Set the count',
+    heading: () => custom.name,
+    start: customStart,
+    days: getCustomDays,
+    isTracked: () => true,
+    showsWeekends: () => true,
+    legend: { miss: 'None', low: 'Fewer', high: 'More', levels: 5 },
+    yearSummary: (list) => ({
+      value: list.reduce((sum, d) => sum + (d.count ?? 0), 0),
+      label: 'counted',
+    }),
+    monthCounts: (list) => [
+      { value: list.reduce((sum, d) => sum + (d.count ?? 0), 0), label: 'counted' },
+      { value: countOf(list, 'hit'), label: goal > 1 ? 'days on goal' : 'days' },
+    ],
+    describe(day) {
+      const date = dateLabel(day.date)
+      if (day.count == null) return { date, detail: 'No data' }
+      const of = goal > 1 ? ` of ${goal}` : ''
+      if (!day.count) return { date, detail: day.status === 'pending' ? 'None yet' : 'None' }
+      return {
+        date,
+        detail: `${day.count}${of}${day.status === 'hit' && goal > 1 ? ' · goal met' : ''}`,
+      }
+    },
+    summary(state, range, today) {
+      const stats = getCustomStats(state, range, today)
+      const doneToday = stats.todayCount >= goal
+      const of = goal > 1 ? ` of ${goal}` : ''
+      const line = stats.todayCount
+        ? `${stats.todayCount}${of} today${doneToday && goal > 1 ? ' · goal met' : ''}`
+        : goal > 1
+          ? `None yet today · goal ${goal}`
+          : 'None yet today'
+      return {
+        line,
+        highlight: doneToday ? line : null,
+        doneToday,
+        todayCount: stats.todayCount,
+        streak: { current: stats.currentStreak, best: stats.bestStreak, unit: 'day' },
+        cards: [
+          { label: 'Best streak', value: stats.bestStreak, unit: 'day' },
+          {
+            label: 'Total counted',
+            value: stats.totalCount.toLocaleString(),
+            sub: `over ${stats.totalDays} ${days(stats.totalDays)}`,
+          },
+        ],
+        rate: {
+          label: goal > 1 ? 'Days on goal' : 'Hit rate',
+          value: stats.hitRate,
+          caption: `${stats.hits} of ${stats.decided} days`,
+          counts: [
+            { kind: 'hit', value: stats.hits, label: goal > 1 ? 'on goal' : 'counted' },
+            { kind: 'miss', value: stats.misses, label: goal > 1 ? 'short' : 'none' },
           ],
         },
       }

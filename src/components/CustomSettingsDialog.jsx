@@ -5,6 +5,7 @@ import {
   CUSTOM_ICON_IDS,
   DEFAULT_CUSTOM,
   MAX_CUSTOM_NAME,
+  MAX_PER_DAY,
 } from '../lib/customConfig'
 import { Button } from './ui/Button'
 import { Dialog, DialogTitle } from './ui/Dialog'
@@ -15,6 +16,7 @@ const GOALS = [
   { value: 'daily', label: 'Every day' },
   { value: 'weekly', label: 'Days a week' },
   { value: 'quit', label: 'Break a habit' },
+  { value: 'count', label: 'Count' },
 ]
 const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]
 const DAYS = Array.from({ length: MAX_WEEKLY_GOAL }, (_, i) => ({
@@ -46,7 +48,9 @@ export function CustomSettingsDialog({
   const handleSubmit = (event) => {
     event.preventDefault()
     // a habit you're breaking is counted from today unless you pick an earlier day
-    if (name) onSave({ ...draft, name, since: draft.since ?? todayKey })
+    if (!name) return
+    const perDay = Math.min(MAX_PER_DAY, Math.max(1, Math.round(Number(draft.perDay)) || 1))
+    onSave({ ...draft, name, perDay, since: draft.since ?? todayKey })
   }
 
   return (
@@ -148,6 +152,20 @@ export function CustomSettingsDialog({
               />
             )}
           </div>
+          {draft.goal === 'count' && (
+            <label className="mt-3 flex flex-wrap items-center gap-3">
+              <span className="text-sm font-semibold text-ink-soft">Daily goal</span>
+              <input
+                type="number"
+                min={1}
+                max={MAX_PER_DAY}
+                inputMode="numeric"
+                value={draft.perDay ?? 1}
+                onChange={(e) => set('perDay')(e.target.value)}
+                className="w-20 rounded-xl border border-line bg-white px-3 py-1.5 text-sm font-bold tabular-nums focus:border-accent-400 focus:outline-none focus:ring-4 focus:ring-accent-200/60"
+              />
+            </label>
+          )}
           {draft.goal === 'quit' && (
             <label className="mt-3 flex flex-wrap items-center gap-3">
               <span className="text-sm font-semibold text-ink-soft">Counting from</span>
@@ -168,7 +186,11 @@ export function CustomSettingsDialog({
                 ? `A Mon–Sun week is on goal once you check it off on ${draft.perWeek} ${
                     draft.perWeek === 1 ? 'day' : 'days'
                   }.`
-                : "Every day counts as a win by itself. You only mark the days you slip, and your streak is the days since the last one. Pick an earlier day if you've already been going."}{' '}
+                : draft.goal === 'count'
+                  ? `Tap + each time, as often as you like. A day keeps your streak once it reaches ${
+                      Number(draft.perDay) > 1 ? draft.perDay : 'at least 1'
+                    }, and the top card shows the total.`
+                  : "Every day counts as a win by itself. You only mark the days you slip, and your streak is the days since the last one. Pick an earlier day if you've already been going."}{' '}
             Changes apply to past days too.
           </span>
         </div>

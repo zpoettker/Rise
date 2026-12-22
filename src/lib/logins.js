@@ -1,6 +1,6 @@
 import { format, isWeekend, subMinutes } from 'date-fns'
 import { DEFAULT_CATEGORIES, readWorkCategories } from './categories'
-import { readCustom, readCustomLog } from './customConfig'
+import { readCustom, readCustomCounts, readCustomLog } from './customConfig'
 
 export const MAX_NAME_LENGTH = 30
 export const MAX_WEEKLY_GOAL = 7
@@ -54,6 +54,8 @@ export function createInitialState() {
     customLog: {},
     // custom "break a habit" days you slipped: { 'yyyy-MM-dd': true }
     customSlips: {},
+    // custom "count" totals per day: { 'yyyy-MM-dd': 3 }
+    customCounts: {},
   }
 }
 
@@ -255,5 +257,6 @@ export function parseBackup(text) {
     weights: parseWeights(data.weights),
     customLog: readCustomLog(data.customLog),
     customSlips: readCustomLog(data.customSlips),
+    customCounts: readCustomCounts(data.customCounts),
   }
 }

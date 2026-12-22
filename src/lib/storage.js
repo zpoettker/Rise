@@ -1,4 +1,4 @@
-import { readCustom, readCustomLog } from './customConfig'
+import { readCustom, readCustomCounts, readCustomLog } from './customConfig'
 import { readWorkCategories } from './categories'
 import { createInitialState, DEFAULT_SETTINGS, readEnabledTrackers, readWorkGoals } from './logins'
 
@@ -38,6 +38,7 @@ export function loadState(key = STORAGE_KEY) {
       },
       customLog: readCustomLog(parsed.customLog),
       customSlips: readCustomLog(parsed.customSlips),
+      customCounts: readCustomCounts(parsed.customCounts),
     }
   } catch {
     return createInitialState()

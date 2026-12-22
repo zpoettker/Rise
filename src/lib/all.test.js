@@ -57,8 +57,8 @@ describe('getAllToday', () => {
     const today = getAllToday(demoState(), at(16), at(16, 20).getTime())
     expect(today.items.map((i) => [i.id, i.done, i.progress])).toEqual([
       ['morning', true, 1],
-      // the test week already holds Tuesday's workout too
-      ['workout', true, 2 / 3],
+      // worked out today: a full ring, whatever the week holds
+      ['workout', true, 1],
       ['work', true, 1],
     ])
     expect(today).toMatchObject({ done: 3, total: 3 })
@@ -68,8 +68,9 @@ describe('getAllToday', () => {
   it('leaves weekends out when they are off', () => {
     const today = getAllToday(demoState(), at(21), at(21, 20).getTime())
     expect(today.items.map((i) => i.applies)).toEqual([false, true, false])
-    // the week has 2 of 3 workouts, none today
+    // the week has 2 of 3 workouts, none today: an empty ring
     expect(today).toMatchObject({ done: 0, total: 1 })
+    expect(today.items[1].progress).toBe(0)
     expect(allHeading(today)).toBeNull()
   })
 

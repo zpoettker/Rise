@@ -7,6 +7,7 @@ import {
   startOfDay,
   startOfWeek,
 } from 'date-fns'
+import { MAX_DAY_COUNT } from './customConfig'
 import { toDateKey } from './logins'
 import { rangeStart, streaks } from './stats'
 import { weekLevel } from './workouts'
@@ -14,9 +15,37 @@ import { weekLevel } from './workouts'
 // The custom tracker's days, weeks and stats (its setup and colours are in
 // customConfig.js). Data: `customLog`, the days checked off as
 // { 'yyyy-MM-dd': true }, and for a "break a habit" goal `customSlips`, the
-// days you slipped (every other day since `custom.since` counts as a win).
+// days you slipped (every other day since `custom.since` counts as a win). A
+// count goal keeps `customCounts`, { 'yyyy-MM-dd': 3 }, instead: a day is on
+// goal once it reaches `custom.perDay`.
 
 const isQuit = (state) => state.settings.custom?.goal === 'quit'
+const isCount = (state) => state.settings.custom?.goal === 'count'
+const perDay = (state) => state.settings.custom?.perDay ?? 1
+
+// A day's count (count goal)
+export const customCount = (state, date) => state.customCounts?.[date] ?? 0
+
+// Sets a day's count (0 clears it)
+export function setCustomCount(state, date, count) {
+  const counts = { ...state.customCounts }
+  const n = Math.min(MAX_DAY_COUNT, Math.max(0, Math.round(count) || 0))
+  if (n) counts[date] = n
+  else delete counts[date]
+  return { ...state, customCounts: counts }
+}
+
+export const addCustomCount = (state, date, delta) =>
+  setCustomCount(state, date, customCount(state, date) + delta)
+
+// How dark a counted day is, by its count against the daily goal: under half
+// 1, under the goal 2, on goal 3, 1.5× 4, double or more 5
+export function countLevel(count, goal) {
+  if (count >= goal * 2 && count > goal) return 5
+  if (count >= goal * 1.5 && count > goal) return 4
+  if (count >= goal) return 3
+  return count >= goal / 2 ? 2 : 1
+}
 
 export function isCustomSlipped(state, date) {
   return Boolean(state.customSlips?.[date])
@@ -37,6 +66,7 @@ export function isCustomDoneToday(state, date) {
 }
 
 export function isCustomDone(state, date) {
+  if (isCount(state)) return customCount(state, date) >= perDay(state)
   return Boolean(state.customLog?.[date])
 }
 
@@ -55,7 +85,7 @@ export function customStart(state) {
     const since = state.settings.custom.since
     return since ? parseISO(since) : null
   }
-  const keys = Object.keys(state.customLog ?? {}).sort()
+  const keys = Object.keys((isCount(state) ? state.customCounts : state.customLog) ?? {}).sort()
   return keys.length ? parseISO(keys[0]) : null
 }
 
@@ -73,6 +103,8 @@ function weekCounts(state) {
 }
 
 // Every day from `from` to `today` (from the first check-off).
+//   count goal: 'hit' (on goal) | 'partial' (some, under goal) | 'missed' |
+//     'pending' (today, under goal), shaded by the count (countLevel)
 //   daily goal: 'hit' (done) | 'missed' | 'pending' (today, not yet)
 //   break a habit: 'hit' (on track, today included) | 'missed' (slipped)
 //   weekly goal: 'hit' (shaded by its week against the goal) | 'rest' | 'pending'
@@ -94,6 +126,17 @@ export function getCustomDays(state, from, today = new Date()) {
   }
 
   const todayKey = toDateKey(today)
+  if (isCount(state)) {
+    const goal = perDay(state)
+    return eachDayOfInterval({ start: first, end: last }).map((day) => {
+      const date = toDateKey(day)
+      const count = customCount(state, date)
+      const level = count > 0 ? countLevel(count, goal) : undefined
+      if (count >= goal) return { date, status: 'hit', level, count, goal }
+      if (date === todayKey) return { date, status: 'pending', level, count, goal }
+      return { date, status: count > 0 ? 'partial' : 'missed', level, count, goal }
+    })
+  }
   const weeks = custom.goal === 'weekly' ? weekCounts(state) : null
   return eachDayOfInterval({ start: first, end: last }).map((day) => {
     const date = toDateKey(day)
@@ -145,7 +188,10 @@ export function getCustomStats(state, range = '30d', today = new Date()) {
     // days checked off, or days on track for a habit you're breaking
     totalDays: isQuit(state)
       ? getCustomDays(state, start ?? today, today).filter((d) => d.status === 'hit').length
-      : Object.keys(state.customLog ?? {}).length,
+      : Object.keys((isCount(state) ? state.customCounts : state.customLog) ?? {}).length,
     thisWeek,
+    // count goal: everything counted, and today's count
+    totalCount: Object.values(state.customCounts ?? {}).reduce((sum, n) => sum + n, 0),
+    todayCount: customCount(state, toDateKey(today)),
   }
 }
