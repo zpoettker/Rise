@@ -12,10 +12,10 @@ import { TrackerIcon } from './ui/TrackerIcons'
 export function AllView({ state, range, rangeLabel, today, now, onOpen }) {
   const todayInfo = getAllToday(state, today, now)
   return (
-    <div className="space-y-8">
+    <div className="space-y-4 sm:space-y-8">
       <TodayCard info={todayInfo} today={today} custom={state.settings.custom} onOpen={onOpen} />
 
-      <div className={`grid gap-4 ${STREAK_COLS[todayInfo.items.length]}`}>
+      <div className={`grid gap-3 sm:gap-4 ${STREAK_COLS[todayInfo.items.length]}`}>
         {todayInfo.items.map((item) => (
           <StreakCard
             key={item.id}
@@ -96,9 +96,9 @@ function TodayCard({ info, today, custom, onOpen }) {
 // one streak card per shown tracker
 const STREAK_COLS = {
   1: '',
-  2: 'sm:grid-cols-2',
-  3: 'sm:grid-cols-3',
-  4: 'sm:grid-cols-2 md:grid-cols-4',
+  2: 'grid-cols-2',
+  3: 'grid-cols-2 max-sm:[&>*:first-child]:col-span-2 sm:grid-cols-3',
+  4: 'grid-cols-2 md:grid-cols-4',
 }
 
 // grows with a fourth ring (the custom tracker) so the middle keeps its room
@@ -170,7 +170,7 @@ function StreakCard({ id, label, custom, streak, onOpen }) {
           </CardLabel>
           <TrackerIcon id={id} custom={custom} className="size-5 shrink-0 text-accent-500" />
         </div>
-        <p className="mt-2 font-display text-5xl font-semibold tabular-nums text-accent-600">
+        <p className="mt-2 font-display text-[2rem] font-semibold tabular-nums text-accent-600 sm:text-5xl">
           {streak.current}
           <span className="ml-1.5 font-sans text-lg font-bold text-ink-soft">
             {unit(streak.current)}

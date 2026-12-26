@@ -45,7 +45,8 @@ export function WeightCard({ state, range, rangeLabel, today, onAdd, onEdit, onG
             <p className="mt-1 text-sm text-ink-soft">
               {change != null && (
                 <span className="font-bold text-ink">
-                  {change < 0 ? '↓' : change > 0 ? '↑' : ''} {Math.abs(show(change)).toFixed(1)} {unit}
+                  {change < 0 ? '↓' : change > 0 ? '↑' : ''} {Math.abs(show(change)).toFixed(1)}{' '}
+                  {unit}
                 </span>
               )}
               {change != null && ` in ${summary.days} ${summary.days === 1 ? 'day' : 'days'}`}
@@ -137,7 +138,12 @@ function Chart({ points, unit, goalKg, width, from, today, hover, onHover, onEdi
 
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date)},${y(show(p.kg))}`).join(' ')
   const area = `${line} L${x(points.at(-1).date)},${PAD.top + plotH} L${x(points[0].date)},${PAD.top + plotH} Z`
-  const labelDates = Array.from({ length: X_LABELS }, (_, i) => new Date(start + ((end - start) * i) / (X_LABELS - 1)))
+  // fewer date labels when the chart is narrow (phones), so they never touch
+  const labelCount = width < 420 ? 3 : X_LABELS
+  const labelDates = Array.from(
+    { length: labelCount },
+    (_, i) => new Date(start + ((end - start) * i) / (labelCount - 1)),
+  )
 
   const nearest = (event) => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -186,7 +192,13 @@ function Chart({ points, unit, goalKg, width, from, today, hover, onHover, onEdi
 
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={PAD.left} x2={PAD.left + plotW} y1={y(t)} y2={y(t)} stroke="var(--color-line)" />
+            <line
+              x1={PAD.left}
+              x2={PAD.left + plotW}
+              y1={y(t)}
+              y2={y(t)}
+              stroke="var(--color-line)"
+            />
             <text
               x={width - PAD.right + 10}
               y={y(t)}
@@ -201,9 +213,9 @@ function Chart({ points, unit, goalKg, width, from, today, hover, onHover, onEdi
         {labelDates.map((date, i) => (
           <text
             key={i}
-            x={PAD.left + (plotW * i) / (X_LABELS - 1)}
+            x={PAD.left + (plotW * i) / (labelCount - 1)}
             y={HEIGHT - 6}
-            textAnchor={i === 0 ? 'start' : i === X_LABELS - 1 ? 'end' : 'middle'}
+            textAnchor={i === 0 ? 'start' : i === labelCount - 1 ? 'end' : 'middle'}
             className="fill-ink-soft text-xs"
           >
             {format(date, 'MMM d')}

@@ -51,15 +51,6 @@ export function WeekTimelineCard({ state, today, now, onEdit }) {
             <span className="font-bold text-ink">{sessions}</span>{' '}
             {sessions === 1 ? 'session' : 'sessions'}
           </p>
-          {offset < 0 && (
-            <button
-              type="button"
-              onClick={() => setOffset(0)}
-              className="rounded-full px-2 text-sm font-bold text-accent-700 underline decoration-accent-300 underline-offset-4 hover:decoration-accent-500"
-            >
-              This week
-            </button>
-          )}
           <div className="flex gap-1">
             <NavButton
               label="Previous week"
@@ -76,6 +67,20 @@ export function WeekTimelineCard({ state, today, now, onEdit }) {
               ›
             </NavButton>
           </div>
+          {/* after the arrows, and keeping its space while hidden on this
+              week, so the arrows never move */}
+          <button
+            type="button"
+            onClick={() => setOffset(0)}
+            disabled={offset === 0}
+            aria-hidden={offset === 0}
+            tabIndex={offset === 0 ? -1 : undefined}
+            className={`rounded-full px-1 text-sm font-bold text-accent-700 underline decoration-accent-300 underline-offset-4 hover:decoration-accent-500 ${
+              offset === 0 ? 'invisible' : ''
+            }`}
+          >
+            This week
+          </button>
         </div>
       </div>
 

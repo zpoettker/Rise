@@ -4,11 +4,12 @@ const RAYS = Array.from({ length: 12 }, (_, i) => i * 30)
 // little brighter, the rays swell, and two halo rings ripple outward. It waits
 // for the page's own fade-in (animate-rise) to finish first. Colours follow
 // the current tracker's accent (gold for morning).
+// `size` is in px at the normal text size; it's set in rem so the sun scales
+// with the page (e.g. the zoomed-out landscape phone view).
 export function Sun({ size = 120, className = '', celebrate = false }) {
   return (
     <svg
-      width={size}
-      height={size}
+      style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}
       viewBox="0 0 120 120"
       overflow="visible"
       aria-hidden="true"

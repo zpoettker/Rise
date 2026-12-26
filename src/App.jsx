@@ -185,7 +185,7 @@ function App({ session }) {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-12 space-y-8">
+    <main className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-12">
       <CustomTheme custom={state.settings.custom} />
       {celebrate && (
         <div
@@ -194,7 +194,7 @@ function App({ session }) {
         />
       )}
 
-      <header className="relative z-20 flex animate-rise items-center gap-6">
+      <header className="relative z-20 flex animate-rise items-center gap-3 max-sm:-mb-2 sm:gap-6">
         <HeaderIcon
           tab={tab}
           settings={state.settings}
@@ -204,13 +204,15 @@ function App({ session }) {
           playKey={goal.playKey}
           onReplay={goal.replay}
         />
-        <div>
-          <h1 className="text-5xl font-semibold tracking-tight">
+        {/* phones: a fixed height (room for a two-line heading and a two-line
+            line under it, give or take), so switching tabs never moves the page below */}
+        <div className="flex min-w-0 flex-1 flex-col justify-center max-sm:h-[100px]">
+          <h1 className="text-[1.75rem] leading-[1.15] font-semibold tracking-tight max-sm:line-clamp-2 sm:text-5xl sm:leading-none">
             {tracker?.heading?.(state, today) ??
               (allToday && allHeading(allToday)) ??
               `${greeting(new Date(now), state.settings)}${state.settings.name ? `, ${state.settings.name}` : ''}`}
           </h1>
-          <p className="mt-2 text-lg text-ink-soft">
+          <p className="mt-1 text-sm leading-snug text-ink-soft max-sm:line-clamp-2 sm:mt-2 sm:text-lg">
             {allToday ? (
               `${allToday.done} of ${allToday.total} done today`
             ) : isMorning ? (
@@ -224,7 +226,7 @@ function App({ session }) {
             )}
           </p>
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-1 self-start">
+        <div className="flex shrink-0 items-center gap-0 self-start max-sm:-mr-2 sm:ml-auto sm:gap-1">
           <ProfileMenu
             name={state.settings.name}
             session={session}
@@ -237,7 +239,7 @@ function App({ session }) {
             aria-label="Settings"
             title="Settings"
             onClick={() => setSettingsOpen(true)}
-            className="group grid size-11 place-items-center rounded-full text-ink-soft transition-colors hover:bg-accent-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
+            className="group grid size-10 place-items-center rounded-full text-ink-soft sm:size-11 transition-colors hover:bg-accent-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
           >
             <GearIcon className="size-6 transition-transform duration-500 group-hover:rotate-90" />
           </button>
@@ -248,45 +250,69 @@ function App({ session }) {
           full-width frosted background (the ::before) only once they're pinned */}
       <div
         ref={stickyRef}
-        className={`sticky top-0 z-10 -mx-6 flex flex-wrap items-center justify-between gap-3 px-6 py-3 before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:transition-opacity before:duration-200 before:content-[''] before:bg-cream/80 before:shadow-[0_8px_24px_-16px_rgb(74_52_38/0.35)] before:backdrop-blur-md ${
+        className={`sticky top-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:-mx-6 sm:gap-3 sm:px-6 sm:py-3 before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:transition-opacity before:duration-200 before:content-[''] before:bg-cream/80 before:shadow-[0_8px_24px_-16px_rgb(74_52_38/0.35)] before:backdrop-blur-md ${
           pinned ? 'before:opacity-100' : 'before:opacity-0'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-3">
+        {/* phones: tabs and range share the first line (the inner group
+            dissolves into this row) and the custom tab's button goes below */}
+        <div className="flex flex-wrap items-center gap-3 max-sm:contents">
           <SegmentedControl
             label="Tracker"
+            themed
+            compact
             options={tabOptions(state.settings)}
             value={tab}
             onChange={openTab}
           />
           {/* the custom tab's check-off sits beside the tabs, so the header
               keeps the same height as every other tab */}
-          {tab === 'custom' && tracker.count && (
-            <CountButtons
-              count={summary.todayCount}
-              done={summary.doneToday}
-              onAdd={(delta) => setState((s) => addCustomCount(s, todayKey, delta))}
-            />
-          )}
-          {tab === 'custom' && !tracker.count && (
-            <CheckOffButton
-              done={summary.doneToday}
-              habit={tracker.habit}
-              onClick={() => setState((s) => toggleToday(s, todayKey))}
-            />
+          {tab === 'custom' && (
+            <div className="flex max-sm:order-last max-sm:w-full">
+              {tracker.count ? (
+                <CountButtons
+                  count={summary.todayCount}
+                  done={summary.doneToday}
+                  onAdd={(delta) => setState((s) => addCustomCount(s, todayKey, delta))}
+                />
+              ) : (
+                <CheckOffButton
+                  done={summary.doneToday}
+                  habit={tracker.habit}
+                  onClick={() => setState((s) => toggleToday(s, todayKey))}
+                />
+              )}
+            </div>
           )}
         </div>
-        <SegmentedControl label="Range" options={RANGE_OPTIONS} value={range} onChange={setRange} />
+        <SegmentedControl
+          label="Range"
+          compact
+          options={RANGE_OPTIONS}
+          value={range}
+          onChange={setRange}
+        />
       </div>
 
       {tracker ? (
-        <div key={tab} className="animate-rise space-y-8">
-          <div className="grid gap-4 sm:grid-cols-3">
+        <div key={tab} className="animate-rise space-y-4 sm:space-y-8">
+          {/* phone: two cards a row, leaving out the `phone: false` ones; with
+              an odd number the first (the streak) takes the full width */}
+          <div
+            className={`grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 ${
+              phoneCardCount(summary) % 2 ? 'max-sm:[&>*:first-child]:col-span-2' : ''
+            }`}
+          >
             {summary.streakCard !== false && (
               <StreakCard streak={summary.streak} newBest={newBest} celebrate={celebrate} />
             )}
             {summary.cards.map((card) => (
-              <StatCard key={card.label} card={card} compact={compactCards(summary.cards)} />
+              <StatCard
+                key={card.label}
+                card={card}
+                compact={compactCards(summary.cards)}
+                className={card.phone === false ? 'max-sm:hidden' : ''}
+              />
             ))}
           </div>
 
@@ -294,7 +320,12 @@ function App({ session }) {
             <WeekProgressCard week={summary.week} onSelectDay={setEditingWorkouts} />
           )}
           {tab === 'work' && <WorkTimerCard state={state} setState={setState} />}
-          {summary.castle && <CastleCard castle={summary.castle} />}
+          {/* the castle and more stats are desktop only */}
+          {summary.castle && (
+            <div className="max-sm:hidden">
+              <CastleCard castle={summary.castle} />
+            </div>
+          )}
 
           {!tracker.heatmapLast && <YearHeatmap tracker={tracker} state={state} today={today} />}
 
@@ -315,7 +346,12 @@ function App({ session }) {
               }
             />
             {summary.weekly ? (
-              <WeeklyBarsCard weekly={summary.weekly} rangeLabel={RANGE_LABELS[range]} />
+              // stacked (phones), the workouts chart comes before the calendar
+              <WeeklyBarsCard
+                weekly={summary.weekly}
+                rangeLabel={RANGE_LABELS[range]}
+                className="max-md:order-first"
+              />
             ) : summary.hours ? (
               <HoursBarsCard hours={summary.hours} rangeLabel={RANGE_LABELS[range]} />
             ) : (
@@ -335,7 +371,11 @@ function App({ session }) {
             />
           )}
 
-          {summary.extra && <MoreStatsCard stats={summary.extra} />}
+          {summary.extra && (
+            <div className="max-sm:hidden">
+              <MoreStatsCard stats={summary.extra} />
+            </div>
+          )}
           {tab === 'work' && (
             <>
               <WeekTimelineCard state={state} today={today} now={now} onEdit={setEditingWeek} />
@@ -600,7 +640,9 @@ function HeaderIcon({ tab, settings, celebrate, met, playing, playKey, onReplay 
     )
   }
 
-  const box = 'relative grid size-28 shrink-0 place-items-center'
+  // 112px; shrunk to ~70px on phones (scaled, with the space it frees taken back)
+  const box =
+    'relative grid size-28 shrink-0 place-items-center max-sm:-m-[21px] max-sm:scale-[0.625]'
   if (!met) {
     return (
       <div aria-hidden="true" className={box}>
@@ -704,18 +746,25 @@ function StreakCard({ streak, newBest, celebrate }) {
         )}
       </div>
       <p
-        className={`mt-2 font-display text-5xl font-semibold tabular-nums text-accent-600 ${newBest && celebrate ? 'origin-left animate-pop [animation-delay:2200ms]' : ''}`}
+        className={`mt-2 font-display text-[2rem] font-semibold whitespace-nowrap tabular-nums text-accent-600 sm:text-5xl ${newBest && celebrate ? 'origin-left animate-pop [animation-delay:2200ms]' : ''}`}
       >
         {streak.current}
         <Unit unit={streak.unit} value={streak.current} />
         {streak.current > 0 && streak.current === streak.best && (
-          <span className="ml-2 text-4xl" role="img" aria-label="High score">
+          <span className="ml-1 text-2xl sm:ml-2 sm:text-4xl" role="img" aria-label="High score">
             🔥
           </span>
         )}
       </p>
     </Card>
   )
+}
+
+// How many top cards a phone shows (the streak plus the cards not marked
+// `phone: false`)
+function phoneCardCount(summary) {
+  const streak = summary.streakCard !== false ? 1 : 0
+  return streak + summary.cards.filter((card) => card.phone !== false).length
 }
 
 // A top stat card. Optional: `unit` ('week' → weeks), `sub` (small line
@@ -727,9 +776,9 @@ function compactCards(cards) {
   return cards.some((card) => String(card.value).length + (card.badge ? 2 : 0) >= 9)
 }
 
-function StatCard({ card, compact = false }) {
+function StatCard({ card, compact = false, className = '' }) {
   return (
-    <Card>
+    <Card className={className}>
       <div className="flex items-center justify-between gap-2">
         <CardLabel>{card.label}</CardLabel>
         {card.badge && (
@@ -739,7 +788,7 @@ function StatCard({ card, compact = false }) {
         )}
       </div>
       <p
-        className={`mt-2 font-display font-semibold whitespace-nowrap tabular-nums ${compact ? 'text-4xl' : 'text-5xl'} ${card.accent ? 'text-accent-600' : ''}`}
+        className={`mt-2 font-display font-semibold whitespace-nowrap tabular-nums max-sm:text-[2rem] ${compact ? 'text-4xl' : 'text-5xl'} ${card.accent ? 'text-accent-600' : ''}`}
       >
         {card.value}
         <Unit unit={card.unit} value={card.value} />
@@ -753,7 +802,7 @@ function StatCard({ card, compact = false }) {
           </span>
         )}
       </p>
-      {card.sub && <p className="mt-1 text-sm text-ink-soft">{card.sub}</p>}
+      {card.sub && <p className="mt-1 text-xs text-ink-soft sm:text-sm">{card.sub}</p>}
     </Card>
   )
 }

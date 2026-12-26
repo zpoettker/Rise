@@ -459,6 +459,15 @@
 }
 
 @layer base {
+  /* a phone turned sideways gets the desktop layout; a smaller root size
+     scales it all down a step (sizes are in rem) so more fits on the short
+     screen. Desktops and laptops are taller than 500px, so they're untouched. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    html {
+      font-size: 11.2px; /* 70% */
+    }
+  }
+
   body {
     @apply bg-cream font-sans text-ink antialiased;
     /* the pinned tab row's full-width background is 100vw, which includes the

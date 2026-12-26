@@ -27,7 +27,7 @@ const MODES = [
   { value: 'stopwatch', label: 'Stopwatch' },
   { value: 'timer', label: 'Timer' },
 ]
-const PRESETS = [15, 25, 30, 45, 60]
+const PRESETS = [15, 30, 60]
 const MAX_TIMER_MINUTES = 12 * 60
 const LONG_RUN = 12 * 60 * MINUTE
 
@@ -45,7 +45,7 @@ export function WorkTimerCard({ state, setState }) {
   const tick = useNow(running)
   const now = running ? Math.max(tick, timer.startedAt) : tick
   const [mode, setMode] = useState(timer?.mode ?? 'stopwatch')
-  const [minutes, setMinutes] = useState(25)
+  const [minutes, setMinutes] = useState(30)
   const [logged, setLogged] = useState(null)
   const [editingGoal, setEditingGoal] = useState(false)
   // the category for the next run: starts as the last session's
@@ -123,7 +123,7 @@ export function WorkTimerCard({ state, setState }) {
   }
 
   return (
-    <Card className="grid items-center gap-8 md:grid-cols-[auto_1fr]">
+    <Card className="grid items-center gap-4 sm:gap-8 md:grid-cols-[auto_1fr]">
       <div className="relative mx-auto" style={{ width: RING, height: RING }}>
         <svg
           width={RING}
@@ -224,29 +224,44 @@ export function WorkTimerCard({ state, setState }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {!timer && (
-            <Button onClick={start} className="px-7 py-3 text-base">
+            <Button onClick={start} className="px-5 py-3 text-base sm:px-7">
               <PlayIcon /> Start {mode === 'timer' ? 'timer' : 'stopwatch'}
             </Button>
           )}
           {running && (
             <>
-              <Button variant="outline" onClick={() => act(pauseTimer)}>
-                <PauseIcon /> Pause
+              {/* phones: icon-only pause and a shorter "Save", so they fit on
+                  one line with the category dropdown */}
+              <Button
+                variant="outline"
+                onClick={() => act(pauseTimer)}
+                aria-label="Pause"
+                title="Pause"
+                className="max-sm:px-3.5"
+              >
+                <PauseIcon /> <span className="max-sm:hidden">Pause</span>
               </Button>
               <Button onClick={stop}>
-                <StopIcon /> Stop &amp; save
+                <StopIcon /> <span className="max-sm:hidden">Stop &amp; save</span>
+                <span className="sm:hidden">Save</span>
               </Button>
             </>
           )}
           {timer && !running && !timer.done && (
             <>
-              <Button onClick={() => act(resumeTimer)}>
-                <PlayIcon /> Resume
+              <Button
+                onClick={() => act(resumeTimer)}
+                aria-label="Resume"
+                title="Resume"
+                className="max-sm:px-3.5"
+              >
+                <PlayIcon /> <span className="max-sm:hidden">Resume</span>
               </Button>
               <Button variant="outline" onClick={stop}>
-                <StopIcon /> Stop &amp; save
+                <StopIcon /> <span className="max-sm:hidden">Stop &amp; save</span>
+                <span className="sm:hidden">Save</span>
               </Button>
             </>
           )}
@@ -261,7 +276,10 @@ export function WorkTimerCard({ state, setState }) {
           )}
 
           {logged != null && !timer && (
-            <p className="text-sm font-bold text-accent-700">
+            // "Too short to log" is left out on phones (no room beside the buttons)
+            <p
+              className={`text-sm font-bold text-accent-700 ${logged < MINUTE ? 'max-sm:hidden' : ''}`}
+            >
               {logged >= MINUTE
                 ? `Logged ${formatDuration(Math.round(logged / MINUTE))}`
                 : 'Too short to log'}

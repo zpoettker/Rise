@@ -40,20 +40,26 @@ export function TimelineGrid({
 
   return (
     <div>
-      <div className="flex gap-3">
-        <span className="w-14 shrink-0" />
+      {/* the day / total columns: narrower on phones (see the rows) */}
+      <div className="flex gap-2 sm:gap-3">
+        <span className="w-8 shrink-0 sm:w-14" />
         <div className="relative h-4 flex-1 text-[11px] font-semibold text-ink-soft">
           {ticks.map((m) => (
             <span
               key={m}
-              className={`absolute whitespace-nowrap ${m === from ? '' : m === to ? '-translate-x-full' : '-translate-x-1/2'}`}
+              className={`absolute whitespace-nowrap ${m === from ? '' : m === to ? '-translate-x-full' : '-translate-x-1/2'} ${
+                // phones only have room for every other label
+                m !== to && ((m - ticks[0]) % (LABEL_EVERY * 2) || to - m < LABEL_EVERY * 2)
+                  ? 'max-sm:hidden'
+                  : ''
+              }`}
               style={{ left: at(m) }}
             >
               {hourLabel(m)}
             </span>
           ))}
         </div>
-        <span className="w-24 shrink-0" />
+        <span className="w-12 shrink-0 sm:w-24" />
       </div>
 
       <div className={`mt-1 space-y-1.5 ${editing ? 'select-none' : ''}`}>
@@ -62,22 +68,25 @@ export function TimelineGrid({
           return (
             <div
               key={day.date}
-              className={`flex items-center gap-3 rounded-xl py-1 ${
+              // phones: a narrow day column ("Mon" over "21") and a short total
+              // (green once on goal, no check) so the track keeps its width
+              className={`flex items-center gap-2 rounded-xl py-1 sm:gap-3 ${
                 focused ? 'bg-accent-100 ring-2 ring-accent-300' : day.today ? 'bg-accent-50' : ''
               }`}
             >
               <span
-                className={`w-14 shrink-0 pl-2 text-xs font-bold ${
+                className={`w-8 shrink-0 text-center text-[11px] leading-tight font-bold sm:w-14 sm:pl-2 sm:text-left sm:text-xs ${
                   focused || day.today ? 'text-accent-700' : 'text-ink-soft'
                 }`}
               >
-                {format(parseISO(day.date), 'EEE d')}
+                <span className="max-sm:block">{format(parseISO(day.date), 'EEE')}</span>{' '}
+                <span className="max-sm:block">{format(parseISO(day.date), 'd')}</span>
               </span>
 
               <div
                 ref={trackRef ? (el) => trackRef(day.date, el) : undefined}
                 onPointerDown={onPress ? (e) => onPress(e, day) : undefined}
-                className={`relative h-7 flex-1 rounded-md ${day.future ? 'bg-empty/40' : 'bg-empty/70'} ${
+                className={`relative h-7 min-w-0 flex-1 rounded-md ${day.future ? 'bg-empty/40' : 'bg-empty/70'} ${
                   editing && day.editable ? 'cursor-copy touch-none' : ''
                 }`}
               >
@@ -126,11 +135,21 @@ export function TimelineGrid({
                 )}
               </div>
 
-              <span className="flex w-24 shrink-0 items-center justify-end gap-1.5 pr-2 text-sm whitespace-nowrap tabular-nums">
-                <span className={day.minutes ? 'font-bold text-ink' : 'text-ink-soft'}>
+              <span className="flex w-12 shrink-0 items-center justify-end gap-1.5 text-xs whitespace-nowrap tabular-nums sm:w-24 sm:pr-2 sm:text-sm">
+                <span
+                  className={
+                    day.minutes
+                      ? `font-bold ${day.met ? 'text-accent-700 sm:text-ink' : 'text-ink'}`
+                      : 'text-ink-soft'
+                  }
+                >
                   {day.future && !day.minutes ? '–' : formatDuration(day.minutes)}
                 </span>
-                {day.met && day.minutes > 0 && <GoalCheck />}
+                {day.met && day.minutes > 0 && (
+                  <span className="max-sm:hidden">
+                    <GoalCheck />
+                  </span>
+                )}
               </span>
             </div>
           )

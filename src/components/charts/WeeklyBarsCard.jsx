@@ -16,7 +16,7 @@ const COUNT_FILLS = { hit: HIT_FILLS[4], light: HIT_FILLS[1] }
 // Long ranges (All) show a bar per month instead: the average workout days
 // per week that month, solid when the average reaches the goal.
 // `weekly` comes from the workout summary: { weeks, goal, counts }.
-export function WeeklyBarsCard({ weekly, rangeLabel }) {
+export function WeeklyBarsCard({ weekly, rangeLabel, className = '' }) {
   const { goal, counts } = weekly
   const { ref, tip, show, hide } = useHoverTooltip()
   const monthly = weekly.weeks.length > MAX_WEEK_BARS
@@ -32,7 +32,7 @@ export function WeeklyBarsCard({ weekly, rangeLabel }) {
   const gap = weeks.length > 40 ? 'gap-px' : weeks.length > 20 ? 'gap-0.5' : 'gap-1.5'
 
   return (
-    <Card className="flex flex-col">
+    <Card className={`flex flex-col ${className}`}>
       <div className="flex items-baseline justify-between gap-4">
         <CardLabel>{monthly ? 'Avg workouts per week, by month' : 'Workouts per week'}</CardLabel>
         <p className="text-sm text-ink-soft">{rangeLabel}</p>

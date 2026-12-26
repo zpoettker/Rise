@@ -81,7 +81,8 @@ const morning = {
       streak: { current: stats.currentStreak, best: stats.bestStreak },
       cards: [
         { label: 'Best streak', value: stats.bestStreak },
-        { label: 'Avg log on', value: stats.averageTime ?? '–' },
+        // `phone: false`: left out on phones, where the top row is two half cards
+        { label: 'Avg log on', value: stats.averageTime ?? '–', phone: false },
       ],
       rate: {
         label: 'Hit rate',
@@ -159,7 +160,7 @@ const workout = {
       week,
       streak: { current: stats.currentStreak, best: stats.bestStreak, unit: 'week' },
       cards: [
-        { label: 'Best streak', value: stats.bestStreak, unit: 'week' },
+        { label: 'Best streak', value: stats.bestStreak, unit: 'week', phone: false },
         { label: 'Total workouts', value: state.workouts.length },
       ],
       // shown as the per-week bar chart instead of a hit-rate ring
@@ -260,6 +261,7 @@ const work = {
           value: longestDay.minutes ? formatDuration(longestDay.minutes) : '–',
           sub: longestDay.date ? dayLabel(longestDay.date) : 'No work yet',
           badge: records.newRecord ? 'New record!' : null,
+          phone: false,
         },
       ],
       castle: getCastleProgress(state, today, now),
