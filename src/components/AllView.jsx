@@ -15,7 +15,7 @@ export function AllView({ state, range, rangeLabel, today, now, onOpen }) {
     <div className="space-y-4 sm:space-y-8">
       <TodayCard info={todayInfo} today={today} custom={state.settings.custom} onOpen={onOpen} />
 
-      <div className={`grid gap-3 sm:gap-4 ${STREAK_COLS[todayInfo.items.length]}`}>
+      <div className={`grid gap-x-3 gap-y-4 sm:gap-4 ${STREAK_COLS[todayInfo.items.length]}`}>
         {todayInfo.items.map((item) => (
           <StreakCard
             key={item.id}

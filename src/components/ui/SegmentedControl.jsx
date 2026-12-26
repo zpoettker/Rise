@@ -9,7 +9,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 // option under it is picked when you let go (so the page only changes once).
 // `themed` (the tracker tabs) tints the pill with the colour of the option
 // it's on, via that option's [data-tracker] accent scale. `compact` makes it
-// narrower on phones (the tabs and range share one row there).
+// fill its share of the row on phones, with bigger buttons (the tabs and
+// range share one row there; `className` sets the share).
 export function SegmentedControl({
   options,
   value,
@@ -17,6 +18,7 @@ export function SegmentedControl({
   label,
   themed = false,
   compact = false,
+  className = '',
 }) {
   const groupRef = useRef(null)
   const pillRef = useRef(null)
@@ -85,7 +87,9 @@ export function SegmentedControl({
         dragging.current = false
         setPreview(null)
       }}
-      className="relative inline-flex touch-pan-y rounded-full border border-line bg-white/60 p-1 select-none"
+      className={`relative inline-flex touch-pan-y rounded-full border border-line bg-white/60 p-1 select-none ${
+        compact ? 'max-sm:flex' : ''
+      } ${className}`}
     >
       <span
         ref={pillRef}
@@ -109,16 +113,14 @@ export function SegmentedControl({
             // pointer presses are handled on release above; this is the keyboard
             onClick={() => option.value !== value && onChange(option.value)}
             className={`relative flex items-center rounded-full py-1.5 text-sm font-bold transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 ${
-              Icon
-                ? compact
-                  ? 'px-[7px] sm:px-3'
-                  : 'px-3'
-                : compact
-                  ? 'px-2 max-sm:text-[13px] sm:px-3.5'
-                  : 'px-3.5'
-            } ${lit ? 'text-white' : 'text-ink-soft hover:text-ink'}`}
+              compact ? 'max-sm:flex-1 max-sm:justify-center max-sm:px-0 max-sm:py-2' : ''
+            } ${Icon ? 'px-3' : 'px-3.5'} ${lit ? 'text-white' : 'text-ink-soft hover:text-ink'}`}
           >
-            {Icon ? <Icon className="size-5" /> : option.label}
+            {Icon ? (
+              <Icon className={compact ? 'size-5 max-sm:size-[22px]' : 'size-5'} />
+            ) : (
+              option.label
+            )}
           </button>
         )
       })}

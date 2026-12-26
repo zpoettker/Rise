@@ -250,7 +250,7 @@ function App({ session }) {
           full-width frosted background (the ::before) only once they're pinned */}
       <div
         ref={stickyRef}
-        className={`sticky top-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:-mx-6 sm:gap-3 sm:px-6 sm:py-3 before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:transition-opacity before:duration-200 before:content-[''] before:bg-cream/80 before:shadow-[0_8px_24px_-16px_rgb(74_52_38/0.35)] before:backdrop-blur-md ${
+        className={`sticky top-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 max-sm:mb-1.5! sm:-mx-6 sm:px-6 sm:py-3 before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:transition-opacity before:duration-200 before:content-[''] before:bg-cream/80 before:shadow-[0_8px_24px_-16px_rgb(74_52_38/0.35)] before:backdrop-blur-md ${
           pinned ? 'before:opacity-100' : 'before:opacity-0'
         }`}
       >
@@ -261,6 +261,7 @@ function App({ session }) {
             label="Tracker"
             themed
             compact
+            className="max-sm:flex-[347]"
             options={tabOptions(state.settings)}
             value={tab}
             onChange={openTab}
@@ -288,6 +289,7 @@ function App({ session }) {
         <SegmentedControl
           label="Range"
           compact
+          className="max-sm:flex-[305]"
           options={RANGE_OPTIONS}
           value={range}
           onChange={setRange}
@@ -299,7 +301,7 @@ function App({ session }) {
           {/* phone: two cards a row, leaving out the `phone: false` ones; with
               an odd number the first (the streak) takes the full width */}
           <div
-            className={`grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 ${
+            className={`grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 sm:gap-4 ${
               phoneCardCount(summary) % 2 ? 'max-sm:[&>*:first-child]:col-span-2' : ''
             }`}
           >
